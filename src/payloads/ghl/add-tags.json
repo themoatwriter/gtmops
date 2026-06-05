@@ -1,0 +1,20 @@
+{
+  "_description": "Add tag(s) to a GoHighLevel contact. This is the CANONICAL nurture-spine trigger: tag-added -> workflow trigger (configured in the UI). Tags survive workflow rebuilds, so prefer this over direct add-to-workflow for enrollment.",
+  "_tool": "ghl.sh add-tags --contact-id CID --tags nurture,lead   (remove-tags to reverse)",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/contacts/CONTACT_ID/tags' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"tags\":[\"nurture\",\"lead\"]}'",
+  "_gotchas": [
+    "Tag -> workflow-trigger is the idiomatic GHL nurture enrollment, not /workflow/{id}.",
+    "contactId is a PATH param; tags is an array in the body.",
+    "remove-tags uses DELETE on the same path with the same {tags:[...]} body.",
+    "Tags are case-insensitive and auto-created if they don't exist on the location.",
+    "Rides on the contacts.write scope.",
+    "ghl.sh splits a comma-separated --tags string into the array for you."
+  ],
+  "_path_params": { "CONTACT_ID": "Existing contact id" },
+  "tags": ["{{tag_1}}", "{{tag_2}}"],
+  "_field_map": {
+    "tag_1": "Tag that a UI workflow is configured to trigger on, e.g. nurture",
+    "tag_2": "Optional additional tag(s)"
+  },
+  "_response": { "tags": ["nurture", "lead"], "succeded": true, "traceId": "..." }
+}

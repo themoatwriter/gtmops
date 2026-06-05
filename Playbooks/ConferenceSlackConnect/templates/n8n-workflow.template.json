@@ -1,0 +1,599 @@
+{
+  "name": "{{CLIENT_NAME}}: Conference Slack Connect Pipeline",
+  "meta": {
+    "playbook": "GTMOps/Playbooks/ConferenceSlackConnect",
+    "playbookVersion": "v1",
+    "notes": "Mode A (Pylon-primary). For Mode B, delete the Pylon: Search Account, Wait: After Pylon, Pylon: Create Account, Wait: After Pylon Create, and Skip Pylon nodes; rewire Check Company State to read dedupe data from Attio only.",
+    "placeholders": [
+      "{{CLIENT_NAME}}",
+      "{{CHANNEL_NAME_PREFIX}}",
+      "{{PYLON_API_KEY}}",
+      "{{ATTIO_API_KEY}}",
+      "{{SLACK_USER_TOKEN}}",
+      "{{SLACK_BOT_USER_ID}}",
+      "{{SLACK_USER_CS_LEAD}}",
+      "{{SLACK_USER_TEAM_MEMBER_1}}",
+      "{{SLACK_USER_TEAM_MEMBER_2}}",
+      "{{SLACK_USER_TEAM_MEMBER_3}}",
+      "{{SLACK_USER_TEAM_MEMBER_4}}",
+      "{{TEAM_MEMBER_1_NAME}}",
+      "{{TEAM_MEMBER_2_NAME}}",
+      "{{TEAM_MEMBER_3_NAME}}",
+      "{{TEAM_MEMBER_4_NAME}}",
+      "{{CS_LEAD_NAME}}"
+    ],
+    "uiOnlySetting": "Execution Concurrency MUST be set to 1 in the n8n UI Workflow Settings after import. This cannot be set via JSON."
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "conference-slack-connect",
+        "options": {}
+      },
+      "id": "node-clay-webhook",
+      "name": "Clay Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst required = [\"email\", \"company_domain\", \"qualification\"];\nconst missing = required.filter(f => !body[f]);\nif (missing.length > 0) {\n  throw new Error(\"Missing required fields: \" + missing.join(\", \"));\n}\nreturn [{json: {\n  email: body.email,\n  inviteEmail: body.invite_email || body.email,\n  firstName: body.first_name || \"\",\n  lastName: body.last_name || \"\",\n  companyName: body.company_name || \"\",\n  companyDomain: body.company_domain,\n  employeeCount: body.employee_count || 0,\n  jobTitle: body.job_title || \"\",\n  seniority: body.seniority || \"\",\n  qualification: body.qualification,\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "id": "node-validate-payload",
+      "name": "Validate Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [464, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.usepylon.com/accounts/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{PYLON_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filter: { field: \"domains\", operator: \"contains\", value: $json.companyDomain }, limit: 1 }) }}",
+        "options": {}
+      },
+      "id": "node-pylon-search",
+      "name": "Pylon: Search Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [688, 400]
+    },
+    {
+      "parameters": {"amount": 3},
+      "id": "node-wait-after-pylon",
+      "name": "Wait: After Pylon",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [912, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.attio.com/v2/objects/companies/records/query",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{ATTIO_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filter: { domains: { \"$contains\": $(\"Validate Payload\").first().json.companyDomain } }, limit: 1 }) }}",
+        "options": {}
+      },
+      "id": "node-attio-get-company",
+      "name": "Attio: GET Company",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1104, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const upstream = $(\"Validate Payload\").first().json;\n\n// Pylon source of truth\nconst pylonResult = $(\"Pylon: Search Account\").first().json;\nconst pylonData = pylonResult.data || [];\nlet pylonAccountExists = pylonData.length > 0;\nlet pylonAccountId = \"\";\nlet pylonChannelId = \"\";\n\nif (pylonAccountExists) {\n  pylonAccountId = pylonData[0].id || \"\";\n  const channels = pylonData[0].channels || [];\n  if (channels.length > 0) {\n    pylonChannelId = channels[0].channel_id || \"\";\n  }\n}\n\n// Attio secondary\nconst attioRecords = $(\"Attio: GET Company\").first().json.data || [];\nlet companyRecordId = \"\";\nlet attioChannelId = \"\";\n\nif (attioRecords.length > 0) {\n  const record = attioRecords[0];\n  companyRecordId = record.id?.record_id || \"\";\n  const cid = record.values?.pylon_slack_channel_id;\n  if (cid && cid.length > 0 && cid[0].value) {\n    attioChannelId = cid[0].value;\n  }\n}\n\n// Pylon wins, Attio fallback\nconst existingChannelId = pylonChannelId || attioChannelId;\nconst channelExists = existingChannelId.length > 0;\n\nreturn [{json: {\n  ...upstream,\n  channelExists,\n  existingChannelId,\n  companyRecordId,\n  pylonAccountExists,\n  pylonAccountId\n}}];"
+      },
+      "id": "node-check-company-state",
+      "name": "Check Company State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1328, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": ""},
+          "conditions": [
+            {
+              "id": "cond-channel-exists",
+              "leftValue": "={{ $json.channelExists }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-channel-exists",
+      "name": "IF: Channel Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1552, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.inviteShared",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $(\"Check Company State\").first().json.existingChannelId, emails: [$(\"Validate Payload\").first().json.inviteEmail], external_limited: true }) }}",
+        "options": {}
+      },
+      "id": "node-slack-invite-existing",
+      "name": "Slack: Invite to Existing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1760, 256]
+    },
+    {
+      "parameters": {"amount": 2},
+      "id": "node-wait-after-invite-existing",
+      "name": "Wait: After Invite (Existing)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1984, 256]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{ATTIO_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: { values: { email_addresses: [{ email_address: $(\"Validate Payload\").first().json.email }], name: [{ first_name: $(\"Validate Payload\").first().json.firstName, last_name: $(\"Validate Payload\").first().json.lastName, full_name: $(\"Validate Payload\").first().json.firstName + \" \" + $(\"Validate Payload\").first().json.lastName }], slack_qualified: [{ value: true }], slack_invite_sent_at: [{ value: new Date().toISOString() }] } } }) }}",
+        "options": {},
+        "sendQueryParameters": false
+      },
+      "id": "node-attio-upsert-person-e",
+      "name": "Attio: Upsert Person (E)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2192, 256]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $(\"Validate Payload\").first().json;\nconst channelId = $(\"Check Company State\").first().json.existingChannelId;\nreturn [{json: {\n  status: \"SUCCESS\",\n  action: \"invited_to_existing_channel\",\n  email: d.email,\n  inviteEmail: d.inviteEmail,\n  company: d.companyName,\n  domain: d.companyDomain,\n  channelId: channelId,\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "id": "node-log-invited-existing",
+      "name": "Log: Invited to Existing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2400, 256]
+    },
+    {
+      "parameters": {
+        "jsCode": "const companyName = $json.companyName || $json.companyDomain.split('.')[0];\nconst slug = '{{CHANNEL_NAME_PREFIX}}-' + companyName\n  .toLowerCase()\n  .replace(/[^a-z0-9]+/g, '-')\n  .replace(/^-|-$/g, '')\n  .substring(0, 55);\nreturn [{json: { ...$json, channelName: slug }}];"
+      },
+      "id": "node-generate-channel-name",
+      "name": "Generate Channel Name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1760, 608]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.create",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.channelName, is_private: true }) }}",
+        "options": {}
+      },
+      "id": "node-slack-create-channel",
+      "name": "Slack: Create Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1984, 608]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst upstream = $(\"Generate Channel Name\").first().json;\n\n// SUCCESS: channel created\nif (response.ok === true) {\n  return [{json: {\n    ...upstream,\n    channelId: response.channel.id,\n    channelCreated: true,\n    needsLookup: false\n  }}];\n}\n\n// RECOVERABLE: name already taken, look up existing channel\nif (response.error === \"name_taken\") {\n  return [{json: {\n    ...upstream,\n    channelId: \"\",\n    channelCreated: false,\n    needsLookup: true\n  }}];\n}\n\n// NON-RECOVERABLE: auth failure, missing scope, rate limit, etc.\nconst errorDetail = response.error || \"unknown\";\nconst needed = response.needed || \"\";\nconst provided = response.provided || \"\";\nthrow new Error(\n  \"Slack Create Channel failed (non-recoverable). \" +\n  \"Error: \" + errorDetail +\n  (needed ? \". Needed scopes: \" + needed : \"\") +\n  (provided ? \". Provided scopes: \" + provided : \"\") +\n  \". Company: \" + upstream.companyName +\n  \". Fix the token/scopes and retry.\"\n);"
+      },
+      "id": "node-handle-create-response",
+      "name": "Handle Create Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2192, 608]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": ""},
+          "conditions": [
+            {
+              "id": "cond-name-taken",
+              "leftValue": "={{ $json.needsLookup }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-name-taken",
+      "name": "IF: Name Taken?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2400, 608]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.list",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ types: \"private_channel\", limit: 200 }) }}",
+        "options": {}
+      },
+      "id": "node-slack-lookup-channel",
+      "name": "Slack: Lookup Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2624, 704]
+    },
+    {
+      "parameters": {
+        "jsCode": "const channels = $input.first().json.channels || [];\nconst targetName = $(\"Generate Channel Name\").first().json.channelName;\nconst upstream = $(\"Generate Channel Name\").first().json;\n\nconst found = channels.find(c => c.name === targetName);\nif (!found) {\n  return [{json: { ...upstream, channelId: \"\", channelCreated: false, lookupFailed: true }}];\n}\n\nreturn [{json: { ...upstream, channelId: found.id, channelCreated: false }}];"
+      },
+      "id": "node-find-channel-id",
+      "name": "Find Channel ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2848, 704]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nif (!data.channelId) {\n  throw new Error(\n    \"No channel ID resolved for \" + data.companyName + \". \" +\n    \"Both Slack create and name lookup failed. \" +\n    (data.lookupFailed ? \"Channel name not found in workspace.\" : \"Lookup was not attempted.\")\n  );\n}\nreturn [{json: data}];"
+      },
+      "id": "node-resolve-channel-id",
+      "name": "Resolve Channel ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2848, 560]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.invite",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $(\"Resolve Channel ID\").first().json.channelId, users: \"{{SLACK_BOT_USER_ID}}\" }) }}",
+        "options": {}
+      },
+      "id": "node-invite-bot-to-channel",
+      "name": "Invite Bot to Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3040, 368]
+    },
+    {
+      "parameters": {"amount": 2},
+      "id": "node-wait-after-bot-invite",
+      "name": "Wait: After Bot Invite",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [3216, 368]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Always include CS lead. Randomly pick 2 from a rotating pool of 4 internal team members.\nconst CS_LEAD = \"{{SLACK_USER_CS_LEAD}}\";\nconst POOL = [\n  {name: \"{{TEAM_MEMBER_1_NAME}}\", id: \"{{SLACK_USER_TEAM_MEMBER_1}}\"},\n  {name: \"{{TEAM_MEMBER_2_NAME}}\", id: \"{{SLACK_USER_TEAM_MEMBER_2}}\"},\n  {name: \"{{TEAM_MEMBER_3_NAME}}\", id: \"{{SLACK_USER_TEAM_MEMBER_3}}\"},\n  {name: \"{{TEAM_MEMBER_4_NAME}}\", id: \"{{SLACK_USER_TEAM_MEMBER_4}}\"}\n];\n\n// Fisher-Yates shuffle.\nfor (let i = POOL.length - 1; i > 0; i--) {\n  const j = Math.floor(Math.random() * (i + 1));\n  [POOL[i], POOL[j]] = [POOL[j], POOL[i]];\n}\nconst picked = POOL.slice(0, 2);\n\nconst teamIds = [CS_LEAD, ...picked.map(p => p.id)];\nconst teamNames = [\"{{CS_LEAD_NAME}}\", ...picked.map(p => p.name)];\n\nconst channelId = $(\"Resolve Channel ID\").first().json.channelId;\n\nreturn [{json: {\n  ...$(\"Resolve Channel ID\").first().json,\n  teamUserIds: teamIds.join(\",\"),\n  teamNames: teamNames.join(\", \"),\n  channelId: channelId\n}}];"
+      },
+      "id": "node-pick-team-members",
+      "name": "Pick Team Members",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3320, 368]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.invite",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channelId, users: $json.teamUserIds }) }}",
+        "options": {}
+      },
+      "id": "node-slack-invite-team",
+      "name": "Slack: Invite Team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3520, 368]
+    },
+    {
+      "parameters": {"amount": 1, "unit": "seconds"},
+      "id": "node-wait-after-team-invite",
+      "name": "Wait: After Team Invite",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [3720, 368]
+    },
+    {
+      "parameters": {"amount": 3},
+      "id": "node-wait-after-channel",
+      "name": "Wait: After Channel",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [3392, 368]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/conversations.inviteShared",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{SLACK_USER_TOKEN}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $(\"Resolve Channel ID\").first().json.channelId, emails: [$(\"Validate Payload\").first().json.inviteEmail], external_limited: true }) }}",
+        "options": {}
+      },
+      "id": "node-slack-invite-shared-new",
+      "name": "Slack: Invite Shared (New)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3552, 368]
+    },
+    {
+      "parameters": {"amount": 3},
+      "id": "node-wait-after-invite-new",
+      "name": "Wait: After Invite (New)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [3744, 368]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst upstream = $(\"Check Company State\").first().json;\nconst channelId = $(\"Resolve Channel ID\").first().json.channelId;\nreturn [{json: { ...data, skipPylonCreate: upstream.pylonAccountExists, channelId: channelId }}];"
+      },
+      "id": "node-check-pylon-needed",
+      "name": "Check Pylon Needed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3952, 368]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": ""},
+          "conditions": [
+            {
+              "id": "cond-pylon-needed",
+              "leftValue": "={{ !$json.skipPylonCreate }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-pylon-needed",
+      "name": "IF: Pylon Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4192, 368]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.usepylon.com/accounts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{PYLON_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $(\"Validate Payload\").first().json.companyName, domains: [$(\"Validate Payload\").first().json.companyDomain], primary_domain: $(\"Validate Payload\").first().json.companyDomain, account_type: \"customer\" }) }}",
+        "options": {}
+      },
+      "id": "node-pylon-create-account",
+      "name": "Pylon: Create Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4416, 304]
+    },
+    {
+      "parameters": {"amount": 15},
+      "id": "node-wait-after-pylon-create",
+      "name": "Wait: After Pylon Create",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4624, 304]
+    },
+    {
+      "parameters": {"jsCode": "return [{json: $input.first().json}];"},
+      "id": "node-skip-pylon",
+      "name": "Skip Pylon",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4336, 624]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "https://api.attio.com/v2/objects/companies/records?matching_attribute=domains",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{ATTIO_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: { values: { domains: [{ domain: $(\"Validate Payload\").first().json.companyDomain }], name: [{ value: $(\"Validate Payload\").first().json.companyName }], has_pylon_slack: [{ value: true }], pylon_slack_channel_id: [{ value: $(\"Check Pylon Needed\").first().json.channelId }] } } }) }}",
+        "options": {},
+        "sendQueryParameters": false
+      },
+      "id": "node-attio-upsert-company",
+      "name": "Attio: Upsert Company",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4528, 624]
+    },
+    {
+      "parameters": {"amount": 2},
+      "id": "node-wait-after-company-upsert",
+      "name": "Wait: After Company Upsert",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4720, 624]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Authorization", "value": "Bearer {{ATTIO_API_KEY}}"},
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: { values: { email_addresses: [{ email_address: $(\"Validate Payload\").first().json.email }], name: [{ first_name: $(\"Validate Payload\").first().json.firstName, last_name: $(\"Validate Payload\").first().json.lastName, full_name: $(\"Validate Payload\").first().json.firstName + \" \" + $(\"Validate Payload\").first().json.lastName }], slack_qualified: [{ value: true }], slack_invite_sent_at: [{ value: new Date().toISOString() }] } } }) }}",
+        "options": {},
+        "sendQueryParameters": false
+      },
+      "id": "node-attio-upsert-person-n",
+      "name": "Attio: Upsert Person (N)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4896, 624]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $(\"Validate Payload\").first().json;\nconst channelId = $(\"Resolve Channel ID\").first().json.channelId;\nconst channelName = $(\"Generate Channel Name\").first().json.channelName;\nreturn [{json: {\n  status: \"SUCCESS\",\n  action: \"channel_created_and_invited\",\n  email: d.email,\n  inviteEmail: d.inviteEmail,\n  company: d.companyName,\n  domain: d.companyDomain,\n  channelId: channelId,\n  channelName: channelName,\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "id": "node-log-channel-created",
+      "name": "Log: Channel Created",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5076, 624]
+    }
+  ],
+  "connections": {
+    "Clay Webhook": {"main": [[{"node": "Validate Payload", "type": "main", "index": 0}]]},
+    "Validate Payload": {"main": [[{"node": "Pylon: Search Account", "type": "main", "index": 0}]]},
+    "Pylon: Search Account": {"main": [[{"node": "Wait: After Pylon", "type": "main", "index": 0}]]},
+    "Wait: After Pylon": {"main": [[{"node": "Attio: GET Company", "type": "main", "index": 0}]]},
+    "Attio: GET Company": {"main": [[{"node": "Check Company State", "type": "main", "index": 0}]]},
+    "Check Company State": {"main": [[{"node": "IF: Channel Exists?", "type": "main", "index": 0}]]},
+    "IF: Channel Exists?": {
+      "main": [
+        [{"node": "Slack: Invite to Existing", "type": "main", "index": 0}],
+        [{"node": "Generate Channel Name", "type": "main", "index": 0}]
+      ]
+    },
+    "Slack: Invite to Existing": {"main": [[{"node": "Wait: After Invite (Existing)", "type": "main", "index": 0}]]},
+    "Wait: After Invite (Existing)": {"main": [[{"node": "Attio: Upsert Person (E)", "type": "main", "index": 0}]]},
+    "Attio: Upsert Person (E)": {"main": [[{"node": "Log: Invited to Existing", "type": "main", "index": 0}]]},
+    "Generate Channel Name": {"main": [[{"node": "Slack: Create Channel", "type": "main", "index": 0}]]},
+    "Slack: Create Channel": {"main": [[{"node": "Handle Create Response", "type": "main", "index": 0}]]},
+    "Handle Create Response": {"main": [[{"node": "IF: Name Taken?", "type": "main", "index": 0}]]},
+    "IF: Name Taken?": {
+      "main": [
+        [{"node": "Slack: Lookup Channel", "type": "main", "index": 0}],
+        [{"node": "Resolve Channel ID", "type": "main", "index": 0}]
+      ]
+    },
+    "Slack: Lookup Channel": {"main": [[{"node": "Find Channel ID", "type": "main", "index": 0}]]},
+    "Find Channel ID": {"main": [[{"node": "Resolve Channel ID", "type": "main", "index": 0}]]},
+    "Resolve Channel ID": {"main": [[{"node": "Invite Bot to Channel", "type": "main", "index": 0}]]},
+    "Invite Bot to Channel": {"main": [[{"node": "Wait: After Bot Invite", "type": "main", "index": 0}]]},
+    "Wait: After Bot Invite": {"main": [[{"node": "Pick Team Members", "type": "main", "index": 0}]]},
+    "Pick Team Members": {"main": [[{"node": "Slack: Invite Team", "type": "main", "index": 0}]]},
+    "Slack: Invite Team": {"main": [[{"node": "Wait: After Team Invite", "type": "main", "index": 0}]]},
+    "Wait: After Team Invite": {"main": [[{"node": "Wait: After Channel", "type": "main", "index": 0}]]},
+    "Wait: After Channel": {"main": [[{"node": "Slack: Invite Shared (New)", "type": "main", "index": 0}]]},
+    "Slack: Invite Shared (New)": {"main": [[{"node": "Wait: After Invite (New)", "type": "main", "index": 0}]]},
+    "Wait: After Invite (New)": {"main": [[{"node": "Check Pylon Needed", "type": "main", "index": 0}]]},
+    "Check Pylon Needed": {"main": [[{"node": "IF: Pylon Needed?", "type": "main", "index": 0}]]},
+    "IF: Pylon Needed?": {
+      "main": [
+        [{"node": "Pylon: Create Account", "type": "main", "index": 0}],
+        [{"node": "Skip Pylon", "type": "main", "index": 0}]
+      ]
+    },
+    "Pylon: Create Account": {"main": [[{"node": "Wait: After Pylon Create", "type": "main", "index": 0}]]},
+    "Wait: After Pylon Create": {"main": [[{"node": "Attio: Upsert Company", "type": "main", "index": 0}]]},
+    "Skip Pylon": {"main": [[{"node": "Attio: Upsert Company", "type": "main", "index": 0}]]},
+    "Attio: Upsert Company": {"main": [[{"node": "Wait: After Company Upsert", "type": "main", "index": 0}]]},
+    "Wait: After Company Upsert": {"main": [[{"node": "Attio: Upsert Person (N)", "type": "main", "index": 0}]]},
+    "Attio: Upsert Person (N)": {"main": [[{"node": "Log: Channel Created", "type": "main", "index": 0}]]}
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

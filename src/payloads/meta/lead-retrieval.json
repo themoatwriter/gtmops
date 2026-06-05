@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "tool": "meta.sh list-leads --form <FORM_ID> [--all] | meta.sh get-lead <LEAD_ID> | meta.sh insights ...",
+    "purpose": "Pull Lead Ads leads with full ad attribution, and read campaign insights correctly.",
+    "gotchas": [
+      "The silent-fail trio: lead retrieval 400s unless ALL THREE are in place - (1) Lead Generation TOS accepted by a Page Admin (Page Settings > Leads Access), (2) a Lead Access Manager grant for the token-bearer, (3) the leads_retrieval scope on the token.",
+      "Default fields DROP attribution. /leads with no explicit fields= returns ad_id, adset_id, campaign_id and platform as null. Always pass fields=. The wrapper does this for list-leads.",
+      "Lead-count double-count: insights.actions reports the SAME conversion under five action_type buckets (lead, onsite_conversion.lead_grouped, offsite_complete_registration_add_meta_leads, offsite_search_add_meta_leads, offsite_content_view_add_meta_leads). They carry identical values. Summing them inflates the count by 5x. Filter to action_type == 'lead' only.",
+      "Idempotency key for any downstream CRM sync is lead.id (a.k.a. leadgen_id). Meta retries non-2xx webhooks for ~36 hours, so CRM writes must be safe under double delivery.",
+      "Pagination is cursor-based; .paging.next is a full URL. Use --all (the wrapper sleeps 0.5s between pages)."
+    ]
+  },
+  "_fields_for_attribution": "id,created_time,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform,is_organic,field_data",
+  "_curl_list": "curl -sG 'https://graph.facebook.com/v24.0/FORM_ID/leads' --data-urlencode 'access_token=$META_PAGE_ACCESS_TOKEN' --data-urlencode 'fields=id,created_time,ad_id,campaign_id,campaign_name,platform,field_data' --data-urlencode 'limit=100'",
+  "_tool_list": "meta.sh list-leads --form FORM_ID --all",
+  "_tool_get": "meta.sh get-lead LEAD_ID",
+  "_tool_insights": "meta.sh insights --account --level account --preset last_7d",
+  "_example_lead": {
+    "id": "LEAD_ID",
+    "created_time": "2026-01-01T00:00:00+0000",
+    "campaign_name": "ACME-001",
+    "platform": "fb",
+    "field_data": [
+      { "name": "full_name", "values": ["Jane Doe"] },
+      { "name": "email", "values": ["contact@example.com"] }
+    ]
+  }
+}

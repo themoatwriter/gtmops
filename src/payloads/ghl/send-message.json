@@ -1,0 +1,30 @@
+{
+  "_description": "Send a message (Email / SMS / etc.) into a GoHighLevel conversation. The recipient must already exist as a contact. Use for Email + internal; some regions' SMS nurture may stay MANUAL via a local gateway (LC Phone can be unworkable for certain branded sender ids).",
+  "_tool": "ghl.sh send-message --json '{...}'",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/conversations/messages' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"type\":\"Email\",\"contactId\":\"CONTACT_ID\",\"subject\":\"Following up\",\"html\":\"<p>Hi there...</p>\",\"emailFrom\":\"you@example.com\"}'",
+  "_gotchas": [
+    "type enum: SMS | Email | WhatsApp | IG | FB | Custom | Live_Chat.",
+    "contactId is required — the contact must already exist in the sub-account.",
+    "For SMS use 'message' (plain text). For Email use 'subject' + 'html' (and optionally 'emailFrom').",
+    "Needs BOTH conversations.write AND conversations/message.write scopes on the PIT.",
+    "No locationId in the body — it's derived from the contact/token context.",
+    "International SMS via LC Phone: check rates and sender-id support — premium intl rates, no local branded sender id in some regions."
+  ],
+  "type": "Email",
+  "contactId": "{{contact_id}}",
+  "subject": "{{subject_email_only}}",
+  "html": "{{html_body_email_only}}",
+  "message": "{{text_body_sms_only}}",
+  "emailFrom": "{{from_email_optional}}",
+  "_field_map": {
+    "contact_id": "Existing contact id (create/upsert first)",
+    "subject_email_only": "Email subject line (Email type only)",
+    "html_body_email_only": "Email HTML body (Email type only)",
+    "text_body_sms_only": "SMS text body (SMS type only)"
+  },
+  "_response": {
+    "conversationId": "...",
+    "messageId": "...",
+    "traceId": "..."
+  }
+}

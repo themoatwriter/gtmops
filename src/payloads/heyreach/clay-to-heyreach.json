@@ -1,0 +1,69 @@
+{
+  "_description": "Clay enrichment -> HeyReach campaign lead add. Cross-API data flow for LinkedIn outreach.",
+  "_source_tool": "Clay workbook export (CSV or webhook)",
+  "_dest_tool": "heyreach.sh add-leads",
+  "_gotchas": [
+    "HeyReach PK is profileUrl (LinkedIn), NOT email. Clay must include a linkedin_url column.",
+    "Campaign MUST be ACTIVE in HeyReach UI before leads can be added via API.",
+    "customFields keys in the payload must match the merge variables defined in the HeyReach campaign UI.",
+    "No bulk endpoint — batching is the caller's job. Recommend <= 100 leads per add-leads call.",
+    "No dedup at HeyReach API level; dedup in Clay or your database before pushing."
+  ],
+
+  "_field_map": {
+    "clay_to_heyreach": {
+      "linkedin_url": "profileUrl (REQUIRED)",
+      "first_name": "firstName",
+      "last_name": "lastName",
+      "company_name": "companyName",
+      "title": "position",
+      "location": "customFields.location",
+      "signal": "customFields.signal",
+      "reason_line": "customFields.reasonLine"
+    }
+  },
+
+  "_payload_example": {
+    "campaignId": "{{HEYREACH_CAMPAIGN_ID}}",
+    "leads": [
+      {
+        "profileUrl": "https://linkedin.com/in/jane-doe",
+        "firstName": "Jane",
+        "lastName": "Doe",
+        "companyName": "Acme Corp",
+        "position": "VP Marketing",
+        "customFields": {
+          "signal": "Raised $5M Series A last month",
+          "reasonLine": "saw the funding round",
+          "location": "San Francisco"
+        }
+      }
+    ]
+  },
+
+  "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/campaign/AddLeadsToListV2' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d @clay-to-heyreach-payload.json",
+
+  "_tool": "heyreach.sh add-leads --campaign-id $HEYREACH_CAMPAIGN_ID --json-file clay-to-heyreach-payload.json",
+
+  "_jq_transform_from_clay_csv": "jq -n --argjson id \"\\\"$CAMPAIGN_ID\\\"\" --argjson rows \"$(csv-to-json clay-export.csv)\" '{campaignId: $id, leads: [$rows[] | {profileUrl: .linkedin_url, firstName: .first_name, lastName: .last_name, companyName: .company_name, position: .title, customFields: {signal: .signal, reasonLine: .reason_line, location: .location}}]}'",
+
+  "_n8n_node_example": {
+    "_description": "n8n HTTP Request node config for Clay webhook -> HeyReach",
+    "method": "POST",
+    "url": "https://api.heyreach.io/api/public/campaign/AddLeadsToListV2",
+    "headers": {
+      "X-API-KEY": "={{ $credentials.heyreach.apiKey }}",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "campaignId": "={{ $json.campaignId }}",
+      "leads": "={{ $json.leads }}"
+    }
+  },
+
+  "_post_flight_checks": [
+    "Verify addedCount in response matches leads sent",
+    "Pull heyreach.sh get-campaign to confirm campaign still ACTIVE",
+    "Log lead adds in your database for dedup on next batch"
+  ]
+}

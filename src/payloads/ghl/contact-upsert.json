@@ -1,0 +1,35 @@
+{
+  "_description": "Upsert (create-or-update, dedupe-safe) a contact in GoHighLevel v2. PREFER this over create-contact — POST /contacts/ returns 400 on duplicate email/phone.",
+  "_tool": "ghl.sh upsert-contact --json '{...}'",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/contacts/upsert' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"locationId\":\"$GHL_LOCATION_ID\",\"firstName\":\"Jane\",\"lastName\":\"Doe\",\"email\":\"contact@example.com\",\"phone\":\"+14155550123\",\"tags\":[\"nurture\"]}'",
+  "_gotchas": [
+    "Version: 2021-07-28 header is MANDATORY — omit it and you get 401/422.",
+    "locationId required IN THE BODY for upsert/create (it's a query param for GET list).",
+    "phone must be E.164 (+1...) or dedup + SMS break silently.",
+    "dedup behavior depends on the Location's 'Allow Duplicate Contact' setting.",
+    "custom fields go in customFields:[{id,value}] using the field ID, not the label.",
+    "ghl.sh auto-injects locationId from GHL_LOCATION_ID if you omit it."
+  ],
+  "locationId": "{{GHL_LOCATION_ID}}",
+  "firstName": "{{first_name}}",
+  "lastName": "{{last_name}}",
+  "email": "{{email}}",
+  "phone": "{{phone_e164}}",
+  "tags": ["{{tag}}"],
+  "source": "{{source}}",
+  "customFields": [{ "id": "{{custom_field_id}}", "value": "{{value}}" }],
+  "_field_map": {
+    "GHL_LOCATION_ID": "Sub-account location id (NOT the agency/company id — gotcha 12).",
+    "first_name": "Contact first name",
+    "email": "Primary email — dedup key when phone absent",
+    "phone_e164": "Phone in E.164, e.g. +14155550123",
+    "tag": "Tag(s) to drive workflow triggers",
+    "custom_field_id": "Field id from GET /locations/{id}/customFields"
+  },
+  "_response": {
+    "succeded": true,
+    "contact": { "id": "CONTACT_ID", "locationId": "loc_ABC123", "email": "contact@example.com" },
+    "new": false,
+    "traceId": "..."
+  }
+}

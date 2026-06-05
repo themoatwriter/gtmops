@@ -1,0 +1,74 @@
+{
+  "_description": "Hunter.io email discovery and verification flows",
+  "_tool": "hunter.sh",
+  "_gotchas": [
+    "API key is a query param (?api_key=), NOT a header",
+    "domain-search returns role emails (info@, admin@) by default",
+    "Use type=personal to filter out role aliases",
+    "accept_all status means server accepts anything, not verified",
+    "1 request = 1 credit for domain-search and email-finder, 1 for verifier"
+  ],
+
+  "_find_emails_for_domain": {
+    "_description": "Find all emails for a company domain. Filter type=personal to skip role aliases.",
+    "_curl": "curl -s 'https://api.hunter.io/v2/domain-search?domain=acme.com&type=personal&limit=10&api_key=$HUNTER_API_KEY'",
+    "_tool": "hunter.sh domain-search --domain acme.com --type personal --limit 10",
+    "_response": {
+      "data": {
+        "domain": "acme.com",
+        "emails": [
+          {
+            "value": "jane.doe@acme.com",
+            "type": "personal",
+            "confidence": 91,
+            "first_name": "Jane",
+            "last_name": "Doe",
+            "position": "VP Marketing"
+          }
+        ],
+        "pattern": "{first}.{last}"
+      }
+    }
+  },
+
+  "_find_specific_person": {
+    "_description": "Find email for a specific person at a domain",
+    "_curl": "curl -s 'https://api.hunter.io/v2/email-finder?domain=acme.com&first_name=Jane&last_name=Doe&api_key=$HUNTER_API_KEY'",
+    "_tool": "hunter.sh email-finder --domain acme.com --first-name Jane --last-name Doe",
+    "_response": {
+      "data": {
+        "email": "jane.doe@acme.com",
+        "score": 91,
+        "domain": "acme.com",
+        "position": "VP Marketing"
+      }
+    }
+  },
+
+  "_verify_email": {
+    "_description": "Check if email is deliverable before sending",
+    "_curl": "curl -s 'https://api.hunter.io/v2/email-verifier?email=jane.doe@acme.com&api_key=$HUNTER_API_KEY'",
+    "_tool": "hunter.sh email-verifier --email jane.doe@acme.com",
+    "_response": {
+      "data": {
+        "email": "jane.doe@acme.com",
+        "result": "deliverable",
+        "score": 91,
+        "status": "valid"
+      }
+    },
+    "_status_meanings": {
+      "valid": "Safe to send",
+      "invalid": "Do NOT send, will bounce",
+      "accept_all": "Server accepts anything, can't confirm mailbox exists. Send with caution.",
+      "webmail": "Free email provider (gmail, yahoo). Usually valid but could be personal.",
+      "disposable": "Throwaway email. Do NOT send.",
+      "unknown": "Could not determine. Retry or skip."
+    }
+  },
+
+  "_check_credits": {
+    "_curl": "curl -s 'https://api.hunter.io/v2/account?api_key=$HUNTER_API_KEY'",
+    "_tool": "hunter.sh account"
+  }
+}

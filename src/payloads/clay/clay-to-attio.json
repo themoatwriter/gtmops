@@ -1,0 +1,47 @@
+{
+  "_description": "Clay enrichment output → Attio v2 person upsert",
+  "_tool": "Attio.sh upsert-person",
+  "_method": "PUT /objects/people/records?matching_attribute=email_addresses",
+  "_gotchas": [
+    "Always PUT (upsert), never find+patch - record may not exist yet",
+    "Values are ARRAYS of objects: [{value: X}] not just X",
+    "Use attribute slugs, not display names",
+    "email_addresses uses {email_address: X} not {value: X}"
+  ],
+
+  "data": {
+    "values": {
+      "email_addresses": [
+        { "email_address": "{{clay.work_email}}" }
+      ],
+      "name": [
+        {
+          "first_name": "{{clay.first_name}}",
+          "last_name": "{{clay.last_name}}"
+        }
+      ],
+      "job_title": [
+        { "value": "{{clay.title}}" }
+      ],
+      "company": [
+        { "value": "{{clay.company_name}}" }
+      ]
+    }
+  },
+
+  "_example_pipeline_fields": {
+    "_description": "Additional custom fields specific to a Slack Connect pipeline (example)",
+    "slack_qualified": [{ "value": true }],
+    "slack_invite_email_sent": [{ "value": true }],
+    "slack_invite_sent_at": [{ "value": "{{ISO_8601_DATE}}" }],
+    "pylon_slack_invite_url": [{ "value": "{{slack_invite_url}}" }]
+  },
+
+  "_field_map": {
+    "clay.work_email": "Matching attribute - this is how Attio dedupes",
+    "clay.first_name": "From Clay People enrichment",
+    "clay.last_name": "From Clay People enrichment",
+    "clay.title": "Job title from Clay or LinkedIn enrichment",
+    "clay.company_name": "Used for display, not matching (company matches on domain)"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "_description": "DNC (Do Not Contact) check and management. Run BEFORE any send operation.",
+  "_tool": "supabase-gtm.sh dnc-check / dnc-add",
+  "_gotchas": [
+    "DNC check must happen BEFORE Instantly lead creation",
+    "DNC is a hard stop, not a suggestion",
+    "Always capture reason when adding to DNC"
+  ],
+
+  "_check_single_email": {
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?email=eq.jane@example.com&dnc=eq.true&select=email,dnc,dnc_reason' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'",
+    "_tool": "supabase-gtm.sh dnc-check --email jane@example.com",
+    "_response_if_dnc": [{ "email": "jane@example.com", "dnc": true, "dnc_reason": "bounced" }],
+    "_response_if_clean": []
+  },
+
+  "_add_to_dnc": {
+    "_curl": "curl -s -X POST 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?on_conflict=email' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY' -H 'Content-Type: application/json' -H 'Prefer: resolution=merge-duplicates' -d '{\"email\": \"jane@example.com\", \"dnc\": true, \"dnc_reason\": \"bounced\"}'",
+    "_tool": "supabase-gtm.sh dnc-add --email jane@example.com --reason bounced"
+  },
+
+  "_dnc_reasons": {
+    "bounced": "Email bounced on send attempt",
+    "unsubscribed": "Recipient requested removal",
+    "competitor": "Identified as competitor, not prospect",
+    "wrong_person": "Not the right contact / wrong company",
+    "requested": "Explicitly asked not to be contacted",
+    "existing_customer": "Already a customer (e.g. an existing account for the client)",
+    "spam_complaint": "Reported as spam"
+  },
+
+  "_bulk_dnc_check": {
+    "_description": "Check multiple emails at once using IN filter",
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?email=in.(jane@example.com,john@foo.com,bob@bar.com)&dnc=eq.true&select=email' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'"
+  }
+}

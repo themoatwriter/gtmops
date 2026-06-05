@@ -1,0 +1,43 @@
+{
+  "_description": "Common Supabase lead queries for the GTM pipeline",
+  "_tool": "supabase-gtm.sh query",
+
+  "_all_leads_for_campaign": {
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?campaign=eq.ACME-008&select=email,first_name,last_name,company,status,signal_thesis' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'",
+    "_tool": "supabase-gtm.sh query --table leads --select email,first_name,last_name,company,status,signal_thesis --filter 'campaign=eq.ACME-008'"
+  },
+
+  "_leads_by_status": {
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?status=eq.validated&select=*' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'",
+    "_tool": "supabase-gtm.sh query --table leads --filter 'status=eq.validated'"
+  },
+
+  "_leads_not_sent": {
+    "_description": "Validated leads that haven't been sent to Instantly yet",
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/leads?status=eq.validated&dnc=not.eq.true&select=email,first_name,last_name,company,signal_thesis&order=created_at.desc' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'"
+  },
+
+  "_campaign_send_log": {
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/campaign_sends?campaign=eq.ACME-008&select=email,campaign,sent_at&order=sent_at.desc' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY'",
+    "_tool": "supabase-gtm.sh query --table campaign_sends --filter 'campaign=eq.ACME-008'"
+  },
+
+  "_count_by_status": {
+    "_description": "Count leads per status for pipeline health",
+    "_curl": "curl -s 'https://YOUR_PROJECT_REF.supabase.co/rest/v1/rpc/count_by_status' -H 'apikey: $SUPABASE_SERVICE_KEY' -H 'Authorization: Bearer $SUPABASE_SERVICE_KEY' -H 'Content-Type: application/json'",
+    "_note": "Requires a Supabase function. Fallback: query all and count in jq",
+    "_jq_fallback": "supabase-gtm.sh query --table leads --select status | jq 'group_by(.status) | map({status: .[0].status, count: length})'"
+  },
+
+  "_postgrest_filter_reference": {
+    "eq": "Equal: status=eq.validated",
+    "neq": "Not equal: status=neq.sent",
+    "gt": "Greater than: created_at=gt.2026-04-01",
+    "lt": "Less than: created_at=lt.2026-04-08",
+    "in": "In list: email=in.(a@b.com,c@d.com)",
+    "is": "Is null/not null: dnc=is.null",
+    "not.eq": "Not equal (alternative): dnc=not.eq.true",
+    "like": "Pattern match: company=like.*Corp*",
+    "order": "Sort: order=created_at.desc"
+  }
+}

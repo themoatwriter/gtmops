@@ -1,0 +1,32 @@
+{
+  "_description": "Clay enrichment output → Instantly v2 lead creation",
+  "_tool": "Instantly.sh create-lead",
+  "_gotchas": [
+    "Use 'campaign' NOT 'campaign_id' - campaign_id silently fails",
+    "company_name not company - Instantly uses company_name",
+    "custom_variables go into a nested payload object on update, not on create"
+  ],
+
+  "email": "{{clay.work_email}}",
+  "first_name": "{{clay.first_name}}",
+  "last_name": "{{clay.last_name}}",
+  "company_name": "{{clay.company_name}}",
+  "campaign": "{{instantly_campaign_uuid}}",
+
+  "_field_map": {
+    "clay.work_email": "Primary email from Clay waterfall (work > personal)",
+    "clay.first_name": "Clay People enrichment",
+    "clay.last_name": "Clay People enrichment",
+    "clay.company_name": "Clay Company enrichment or manual",
+    "instantly_campaign_uuid": "UUID from Instantly campaign, NOT the name"
+  },
+
+  "_optional_fields": {
+    "list_id": "Lead list UUID - use if adding to list instead of campaign",
+    "custom_variables": {
+      "signal_thesis": "{{thesis_id}}",
+      "source_campaign": "{{campaign_name}}",
+      "clay_row_id": "{{clay.row_id}}"
+    }
+  }
+}

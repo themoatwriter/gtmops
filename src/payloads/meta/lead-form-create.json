@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "tool": "meta.sh create-form --spec <path>",
+    "purpose": "Deploy a new Lead Form on your Page from a JSON spec. The wrapper strips _meta and POSTs to /{PAGE_ID}/leadgen_forms.",
+    "gotchas": [
+      "form_type: MORE_VOLUME (fast, fewer steps) vs HIGHER_INTENT (adds a review step). Default MORE_VOLUME.",
+      "privacy_policy is REQUIRED on any custom-question form: { url, link_text }.",
+      "questions[].type uses Meta enums (FULL_NAME, EMAIL, PHONE) for prefilled fields; use CUSTOM with a 'key' and 'label' for your own.",
+      "Phone validation on a PREFILLED PHONE field silently rejects some international number formats (ads spend, zero leads). In markets where this bites, use a CUSTOM short-answer question for phone instead of the prefilled PHONE type.",
+      "Questions cannot be edited after creation. To change the schema you archive (irreversible via API) and recreate."
+    ]
+  },
+  "name": "Acme - Starter Plan Inquiry",
+  "locale": "en_US",
+  "form_type": "MORE_VOLUME",
+  "privacy_policy": { "url": "https://example.com/privacy", "link_text": "Privacy Policy" },
+  "questions": [
+    { "type": "FULL_NAME" },
+    { "type": "EMAIL" },
+    { "type": "CUSTOM", "key": "phone", "label": "Best contact number" },
+    { "type": "CUSTOM", "key": "company_name", "label": "Company or organization" },
+    { "type": "CUSTOM", "key": "position", "label": "Your role" }
+  ],
+  "thank_you_page": {
+    "title": "Thanks. We will be in touch.",
+    "body": "A member of our team will reach out shortly.",
+    "button_type": "VIEW_WEBSITE",
+    "website_url": "https://example.com"
+  },
+  "follow_up_action_url": "https://example.com",
+  "_tool": "meta.sh create-form --spec ./lead-form-create.json",
+  "_example_response": { "id": "FORM_ID" }
+}

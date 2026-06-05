@@ -1,0 +1,31 @@
+{
+  "_description": "Advanced contact search in GoHighLevel v2 (POST body with filters). For a simple substring lookup, ghl.sh list-contacts --query is lighter.",
+  "_tool": "ghl.sh search-contacts --json '{...}'",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/contacts/search' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"locationId\":\"$GHL_LOCATION_ID\",\"pageLimit\":20,\"filters\":[{\"field\":\"email\",\"operator\":\"contains\",\"value\":\"@example.com\"}]}'",
+  "_gotchas": [
+    "locationId required IN THE BODY (search is POST, not the GET list).",
+    "Page-based: page + pageLimit. For deep pagination use searchAfter (cursor array echoed from the previous response's last hit).",
+    "filters is an array of {field, operator, value}; sort is an array of {field, direction}.",
+    "Version: 2021-07-28 header mandatory.",
+    "ghl.sh injects locationId from GHL_LOCATION_ID if you omit it."
+  ],
+  "locationId": "{{GHL_LOCATION_ID}}",
+  "page": 1,
+  "pageLimit": 20,
+  "filters": [
+    { "field": "{{field}}", "operator": "{{operator}}", "value": "{{value}}" }
+  ],
+  "sort": [
+    { "field": "dateAdded", "direction": "desc" }
+  ],
+  "_field_map": {
+    "field": "Contact field to filter on, e.g. email, phone, tags, dateAdded",
+    "operator": "contains | eq | range | exists ...",
+    "value": "Match value"
+  },
+  "_response": {
+    "contacts": [{ "id": "...", "email": "...", "phone": "..." }],
+    "total": 1,
+    "traceId": "..."
+  }
+}
