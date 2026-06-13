@@ -12,7 +12,7 @@ echo "Payloads: $(find src/payloads -name '*.json' 2>/dev/null | wc -l | tr -d '
 echo "Docs: $(ls src/*.md 2>/dev/null | wc -l | tr -d ' ') files"
 echo ""
 
-# Expected: 9 scripts, 13 templates, 3 docs
+# Expected: 15 scripts, 34 templates, 3 docs
 ```
 
 ## 2. Tool Executability
@@ -57,7 +57,8 @@ if [[ -f "$GTMOPS_DIR/.env" ]]; then
   # Check which keys are configured
   for key in INSTANTLY_API_KEY SLACK_BOT_TOKEN ATTIO_API_KEY PYLON_API_KEY \
              GAMMA_API_KEY BIGIN_CLIENT_ID N8N_API_KEY SERPER_API_KEY \
-             FIRECRAWL_API_KEY; do
+             FIRECRAWL_API_KEY GHL_API_TOKEN HEYREACH_API_KEY HUNTER_API_KEY \
+             OPENROUTER_API_KEY SUPABASE_URL META_PAGE_ACCESS_TOKEN; do
     val=$(grep "^${key}=" "$GTMOPS_DIR/.env" | cut -d'=' -f2-)
     if [[ -n "$val" ]]; then
       echo "  SET: $key"
@@ -143,7 +144,7 @@ src/tools/gamma.sh generate \
 
 | Check | Expected |
 |-------|----------|
-| File structure | 9 tools, 13 payloads, 3 docs |
+| File structure | 15 tools, 34 payloads, 3 docs |
 | Tool permissions | All executable |
 | Help text | All return 0 |
 | GTMOPS_DIR | Set to gtmops root |

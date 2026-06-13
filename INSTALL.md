@@ -1,6 +1,6 @@
 # GTMOps Installation Guide
 
-AI-assisted 5-phase installation wizard. Run through each phase with your AI assistant (Claude Code, Cursor, etc.) for the smoothest experience.
+AI-assisted 6-phase installation wizard. Run through each phase with your AI assistant (Claude Code, Cursor, etc.) for the smoothest experience.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ cp .env.example .env
 chmod +x src/tools/*.sh
 ```
 
-Edit `.env` and fill in the API keys for the tools you'll use. You don't need all 9 - start with the ones in your current stack.
+Edit `.env` and fill in the API keys for the tools you'll use. You don't need all 15 - start with the ones in your current stack.
 
 **Minimum viable setup:** Just `INSTANTLY_API_KEY` gets you lead creation, campaign management, and SuperSearch.
 

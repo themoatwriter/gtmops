@@ -1,6 +1,6 @@
 # Conference Slack Connect Pipeline (Playbook)
 
-**Pack:** GTMOps > Playbooks > ConferenceSlackConnect
+**Pack:** GTMOps > playbooks > conference-slack-connect
 **Status:** v1 — extracted from a production run, battle-tested on live traffic
 **Applies to:** Any B2B tech client hosting a conference, product launch, webinar, or signup push where qualified sign-ups should land in a direct, high-touch Slack Connect channel within seconds of signing up.
 

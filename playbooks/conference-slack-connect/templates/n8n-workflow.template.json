@@ -1,7 +1,7 @@
 {
   "name": "{{CLIENT_NAME}}: Conference Slack Connect Pipeline",
   "meta": {
-    "playbook": "GTMOps/Playbooks/ConferenceSlackConnect",
+    "playbook": "GTMOps/playbooks/conference-slack-connect",
     "playbookVersion": "v1",
     "notes": "Mode A (Pylon-primary). For Mode B, delete the Pylon: Search Account, Wait: After Pylon, Pylon: Create Account, Wait: After Pylon Create, and Skip Pylon nodes; rewire Check Company State to read dedupe data from Attio only.",
     "placeholders": [
