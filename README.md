@@ -77,7 +77,7 @@ A deterministic tool layer that sits between your LLM and the APIs:
 
 Also includes a guard hook (`hooks/gtmops-guard.ts`) that catches raw curl calls to covered APIs and reminds you to use the wrapper.
 
-It also ships a **ConferenceSlackConnect playbook** (`Playbooks/ConferenceSlackConnect/`): an end-to-end, client-agnostic motion that turns a signup webhook into a qualified Slack Connect channel with a pre-seated internal team.
+It also ships a **Conference Slack Connect playbook** (`playbooks/conference-slack-connect/`): an end-to-end, client-agnostic motion that turns a signup webhook into a qualified Slack Connect channel with a pre-seated internal team.
 
 ## Installation
 

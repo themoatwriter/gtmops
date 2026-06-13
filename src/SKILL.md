@@ -1,6 +1,6 @@
 ---
 name: GTMOps
-description: Deterministic API tool layer for the GTM stack. 15 wrapper scripts (Instantly, Slack, Attio, Pylon, Gamma, Bigin, n8n, Serper, Firecrawl, GoHighLevel, HeyReach, Hunter, OpenRouter, Supabase, Meta) + 30+ payload templates with curl commands + a ConferenceSlackConnect playbook. USE WHEN hitting GTM APIs, creating leads, inviting to Slack, upserting CRM contacts, generating decks, managing GoHighLevel contacts/opportunities/workflows, pulling HeyReach conversations, finding/verifying emails, querying a Supabase lead DB, managing Meta Lead Ads forms/leads/insights, managing n8n workflows, web scraping, or Google search.
+description: Deterministic API tool layer for the GTM stack. 15 wrapper scripts (Instantly, Slack, Attio, Pylon, Gamma, Bigin, n8n, Serper, Firecrawl, GoHighLevel, HeyReach, Hunter, OpenRouter, Supabase, Meta) + 30+ payload templates with curl commands + a Conference Slack Connect playbook. USE WHEN hitting GTM APIs, creating leads, inviting to Slack, upserting CRM contacts, generating decks, managing GoHighLevel contacts/opportunities/workflows, pulling HeyReach conversations, finding/verifying emails, querying a Supabase lead DB, managing Meta Lead Ads forms/leads/insights, managing n8n workflows, web scraping, or Google search.
 ---
 
 # GTMOps
@@ -55,11 +55,11 @@ JSON reference docs per operation: exact shape, `_curl`, `_tool`, `_field_map`, 
 
 ## Playbooks
 
-End-to-end, client-agnostic GTM motions that chain the wrappers and payloads. Each lives in `Playbooks/<Name>/` with a README, full spec, adoption checklist, gotchas, and parameterized templates.
+End-to-end, client-agnostic GTM motions that chain the wrappers and payloads. Each lives in `playbooks/<name>/` with a README, full spec, adoption checklist, gotchas, and parameterized templates.
 
 | Playbook | What it does |
 |----------|--------------|
-| **ConferenceSlackConnect** | Signup webhook to a qualified Slack Connect channel with a pre-seated internal team. For any B2B tech client running a conference, launch, or signup push. |
+| **conference-slack-connect** | Signup webhook to a qualified Slack Connect channel with a pre-seated internal team. For any B2B tech client running a conference, launch, or signup push. |
 
 ## Onboarding New APIs
 
