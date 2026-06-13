@@ -1,6 +1,6 @@
 {
   "_description": "Create a Slack channel and send a Slack Connect invite",
-  "_tool": "slack-connect.sh create-channel + slack-connect.sh invite-shared",
+  "_tool": "Slack.sh create-channel + Slack.sh invite-shared",
   "_gotchas": [
     "Channel names: lowercase, no spaces, max 80 chars, hyphens OK",
     "invite-shared works on EXISTING channels too, not just newly created ones",
@@ -10,22 +10,22 @@
   ],
 
   "_step_1_create_channel": {
-    "_curl": "curl -s -X POST 'https://slack.com/api/conversations.create' -H 'Authorization: Bearer $SLACK_BOT_TOKEN' -H 'Content-Type: application/json' -d '{\"name\": \"client-acmecorp\", \"is_private\": false}'",
-    "_tool": "slack-connect.sh create-channel --name client-acmecorp",
-    "name": "client-{{company_slug}}",
+    "_curl": "curl -s -X POST 'https://slack.com/api/conversations.create' -H 'Authorization: Bearer $SLACK_BOT_TOKEN' -H 'Content-Type: application/json' -d '{\"name\": \"user-acmecorp\", \"is_private\": false}'",
+    "_tool": "Slack.sh create-channel --name user-acmecorp",
+    "name": "user-{{company_slug}}",
     "is_private": false,
     "_response": {
       "ok": true,
       "channel": {
         "id": "C0ABC123DEF",
-        "name": "client-acmecorp"
+        "name": "user-acmecorp"
       }
     }
   },
 
   "_step_2_invite_shared": {
     "_curl": "curl -s -X POST 'https://slack.com/api/conversations.inviteShared' -H 'Authorization: Bearer $SLACK_BOT_TOKEN' -H 'Content-Type: application/json' -d '{\"channel\": \"C0ABC123DEF\", \"emails\": [\"founder@acme.com\"]}'",
-    "_tool": "slack-connect.sh invite-shared --channel C0ABC123DEF --email founder@acme.com",
+    "_tool": "Slack.sh invite-shared --channel C0ABC123DEF --email founder@acme.com",
     "channel": "{{channel_id_from_step_1}}",
     "emails": ["{{invite_email}}"],
     "_response": {
@@ -37,12 +37,12 @@
 
   "_invite_to_existing_channel": {
     "_description": "Send invite to an already-existing channel (re-invite or new person)",
-    "_curl": "curl -s -X POST 'https://slack.com/api/conversations.inviteShared' -H 'Authorization: Bearer $SLACK_BOT_TOKEN' -H 'Content-Type: application/json' -d '{\"channel\": \"C0EXISTING\", \"emails\": [\"newperson@company.com\"]}'",
-    "_tool": "slack-connect.sh invite-shared --channel C0EXISTING --email newperson@company.com"
+    "_curl": "curl -s -X POST 'https://slack.com/api/conversations.inviteShared' -H 'Authorization: Bearer $SLACK_BOT_TOKEN' -H 'Content-Type: application/json' -d '{\"channel\": \"C0EXISTING\", \"emails\": [\"newperson@example.com\"]}'",
+    "_tool": "Slack.sh invite-shared --channel C0EXISTING --email newperson@example.com"
   },
 
   "_channel_naming": {
-    "pattern": "client-{{company_name_slug}}",
-    "examples": ["client-acmecorp", "client-stripe", "client-linear"]
+    "client_signups": "user-{{company_name_slug}}",
+    "example": "user-acmecorp, user-stripe, user-linear"
   }
 }

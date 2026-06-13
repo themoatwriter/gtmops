@@ -1,0 +1,35 @@
+{
+  "_description": "Slack channel creation response → Pylon channel link",
+  "_tool": "Pylon.sh link-channel",
+  "_source": "Response from Slack.sh create-channel",
+  "_gotchas": [
+    "Pylon does NOT create Slack channels. Channel must exist in Slack first.",
+    "Pylon account must exist before linking. Check/create account first.",
+    "Channel ID comes from Slack create-channel response, not the channel name"
+  ],
+
+  "_slack_create_response": {
+    "ok": true,
+    "channel": {
+      "id": "C0ABC123DEF",
+      "name": "user-acmecorp",
+      "is_channel": true
+    }
+  },
+
+  "_pylon_link_payload": {
+    "account_id": "{{pylon_account_id}}",
+    "slack_channel_id": "{{slack_response.channel.id}}"
+  },
+
+  "_field_map": {
+    "pylon_account_id": "Pylon account UUID. Must exist. Check with Pylon.sh list-accounts first.",
+    "slack_response.channel.id": "From the Slack create-channel response above"
+  },
+
+  "_preflight": {
+    "description": "Before linking, verify the Pylon account exists",
+    "check": "Pylon.sh list-accounts | jq '.[] | select(.name == \"{{company_name}}\")'",
+    "if_missing": "Create account in Pylon first (manual or API if available)"
+  }
+}

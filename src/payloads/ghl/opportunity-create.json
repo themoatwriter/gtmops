@@ -1,0 +1,30 @@
+{
+  "_description": "Create an opportunity (deal) in a GoHighLevel pipeline. Get pipelineId + pipelineStageId from ghl.sh list-pipelines first.",
+  "_tool": "ghl.sh create-opportunity --json '{...}'",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/opportunities/' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"locationId\":\"$GHL_LOCATION_ID\",\"pipelineId\":\"PIPELINE_ID\",\"pipelineStageId\":\"STAGE_ID\",\"name\":\"Acme - Starter Plan\",\"status\":\"open\",\"contactId\":\"CONTACT_ID\",\"monetaryValue\":250000}'",
+  "_gotchas": [
+    "CREATE uses locationId / pipelineId / pipelineStageId (camelCase, in BODY).",
+    "SEARCH uses location_id / pipeline_id / pipeline_stage_id (snake_case, in QUERY) — same resource, different casing per route.",
+    "status enum: open | won | lost | abandoned.",
+    "pipelineStageId is sometimes documented as stageId — run list-pipelines to get the live ids.",
+    "contactId must reference an existing contact in the same sub-account.",
+    "ghl.sh auto-injects locationId from GHL_LOCATION_ID if omitted."
+  ],
+  "locationId": "{{GHL_LOCATION_ID}}",
+  "pipelineId": "{{pipeline_id}}",
+  "pipelineStageId": "{{pipeline_stage_id}}",
+  "name": "{{opportunity_name}}",
+  "status": "open",
+  "contactId": "{{contact_id}}",
+  "monetaryValue": "{{amount}}",
+  "_field_map": {
+    "pipeline_id": "From ghl.sh list-pipelines -> pipelines[].id",
+    "pipeline_stage_id": "From ghl.sh list-pipelines -> pipelines[].stages[].id",
+    "opportunity_name": "Deal name, e.g. '<Account> - <Plan>'",
+    "contact_id": "Existing contact id (create/upsert the contact first)",
+    "amount": "Monetary value (number, no currency symbol)"
+  },
+  "_response": {
+    "opportunity": { "id": "...", "name": "Acme - Starter Plan", "pipelineId": "...", "status": "open", "monetaryValue": 250000 }
+  }
+}

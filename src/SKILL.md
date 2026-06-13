@@ -1,11 +1,11 @@
 ---
 name: GTMOps
-description: Deterministic API tool layer for the GTM stack. 9 wrapper scripts (Instantly, Slack, Attio, Pylon, Gamma, Bigin, n8n, Serper, Firecrawl) + 13 payload templates with curl commands. USE WHEN hitting GTM APIs, creating leads, inviting to Slack, upserting contacts, generating decks, managing CRM deals, managing n8n workflows, web scraping, or Google search.
+description: Deterministic API tool layer for the GTM stack. 15 wrapper scripts (Instantly, Slack, Attio, Pylon, Gamma, Bigin, n8n, Serper, Firecrawl, GoHighLevel, HeyReach, Hunter, OpenRouter, Supabase, Meta) + 30+ payload templates with curl commands + a ConferenceSlackConnect playbook. USE WHEN hitting GTM APIs, creating leads, inviting to Slack, upserting CRM contacts, generating decks, managing GoHighLevel contacts/opportunities/workflows, pulling HeyReach conversations, finding/verifying emails, querying a Supabase lead DB, managing Meta Lead Ads forms/leads/insights, managing n8n workflows, web scraping, or Google search.
 ---
 
 # GTMOps
 
-Deterministic API operations for the GTM stack. Wrapper scripts that bake in validated patterns, gotchas, and error handling so you never build curl commands from scratch.
+Deterministic API operations for the GTM stack. Wrapper scripts that bake in validated patterns, gotchas, and error handling so your AI never builds a curl command from scratch.
 
 ## Tools
 
@@ -17,45 +17,53 @@ Deterministic API operations for the GTM stack. Wrapper scripts that bake in val
 | `tools/pylon.sh` | Pylon API | link-channel, list-accounts, get-issues |
 | `tools/gamma.sh` | Gamma API | generate, status, themes, folders |
 | `tools/bigin.sh` | Zoho Bigin | list-deals, create-deal, update-stage, search, contacts |
-| `tools/n8n.sh` | n8n (VPS + Cloud) | list-workflows, executions, execution-detail, activate, trigger |
+| `tools/n8n.sh` | n8n (self-hosted + Cloud) | list-workflows, executions, execution-detail, activate, trigger |
 | `tools/serper.sh` | Serper.dev | search, maps, reviews, news, images |
 | `tools/firecrawl.sh` | Firecrawl | scrape, search, crawl, crawl-status, map |
+| `tools/ghl.sh` | GoHighLevel / LeadConnector v2 | contacts CRUD/upsert/search, add/remove-tags, custom-fields, workflow enroll/remove, list-workflows, opportunities CRUD/search, list-pipelines, send-message, search-conversations |
+| `tools/heyreach.sh` | HeyReach Public API | check-auth, campaigns list/get/pause/resume, add-leads, list-conversations, get-stats, lists, network |
+| `tools/hunter.sh` | Hunter.io | domain-search, email-finder, email-verifier, account |
+| `tools/openrouter.sh` | OpenRouter | chat, models, credits |
+| `tools/supabase-gtm.sh` | Supabase | lead-upsert, dnc-check, campaign-log |
+| `tools/meta.sh` | Meta Marketing API + Lead Ads | me, debug-token, list/get/create/archive-form, list-leads, get-lead, insights, list-campaigns/adsets/ads, subscribe-webhook, list-subscriptions |
 
 ## Tool Conventions
 
 Every tool script follows the same contract:
 - `--help` prints usage (works without API keys configured)
-- `--dry-run` prints the curl without executing
-- Reads API keys from `$GTMOPS_DIR/.env`
+- `--dry-run` prints the curl without executing (token redacted)
+- Reads API keys from `.env` (see `.env.example` for the full key list)
 - Returns JSON to stdout
-- Exits non-zero on API error with message to stderr
+- Exits non-zero on API error with a message to stderr
 - All gotchas from production use are baked into the script
 
 ## Payload Templates
 
-JSON reference docs for each API operation. Use these when onboarding new APIs or understanding what a tool does under the hood. You don't need to read them to use the tools.
+JSON reference docs per operation: exact shape, `_curl`, `_tool`, `_field_map`, `_gotchas`, example response. You don't need to read them to use the tools.
 
-| Template | What | File |
-|----------|------|------|
-| **InstantlyLeadCreate** | Create lead, assign to campaign, update custom vars | `payloads/instantly/lead-create.json` |
-| **InstantlySuperSearch** | Count -> Preview -> Enrich pipeline with filter JSON | `payloads/instantly/supersearch.json` |
-| **InstantlySubsequence** | Email sequence creation with steps/variants | `payloads/instantly/subsequence.json` |
-| **InstantlyCampaignCreate** | Campaign creation + post-create checklist | `payloads/instantly/campaign-create.json` |
-| **SlackChannelCreate** | Channel create + Slack Connect invite | `payloads/slack/channel-create-invite.json` |
-| **AttioQueryRecords** | Query, filter, discover fields/objects | `payloads/attio/query-records.json` |
-| **GammaPresentation** | Deck generation + polling + design defaults | `payloads/gamma/presentation.json` |
-| **BiginDealOps** | Deal CRUD, stage updates, search | `payloads/bigin/deal-ops.json` |
-| **BiginContactCreate** | Contact creation + dedup check + field map | `payloads/bigin/contact-create.json` |
-| **N8NWorkflowManage** | List, activate, deactivate, update, trigger (VPS + Cloud) | `payloads/n8n/workflow-manage.json` |
-| **N8NExecutionDebug** | Debug failures, node-by-node output, error reference | `payloads/n8n/execution-debug.json` |
-| **SerperSearchMaps** | Web search, Maps place lookup, Google Reviews | `payloads/serper/search-and-maps.json` |
-| **FirecrawlScrapeSearch** | Page scraping, web search, site crawling, sitemap | `payloads/firecrawl/scrape-and-search.json` |
+**Core APIs:** `payloads/instantly/`, `payloads/attio/`, `payloads/slack/`, `payloads/gamma/`, `payloads/bigin/`, `payloads/n8n/`, `payloads/serper/`, `payloads/firecrawl/`
 
-Each template includes: exact JSON shape, `_curl` commands, `_tool` commands, `_field_map`, `_gotchas`, and example responses.
+**CRM + nurture (GoHighLevel):** `payloads/ghl/` — contact-upsert, add-tags, opportunity-create, workflow-enroll, send-message, contact-search
+
+**Outreach + enrichment:** `payloads/heyreach/` (conversations, campaign-ops, clay-to-heyreach), `payloads/hunter/email-discovery.json`
+
+**Lead DB + LLM:** `payloads/supabase/` (dnc-flow, lead-query, clay-to-supabase), `payloads/openrouter/chat.json`
+
+**Meta Lead Ads:** `payloads/meta/` — lead-form-create, lead-retrieval
+
+**Cross-API (Clay -> destination):** `payloads/clay/` — clay-to-instantly, clay-to-attio, clay-to-attio-company
+
+## Playbooks
+
+End-to-end, client-agnostic GTM motions that chain the wrappers and payloads. Each lives in `Playbooks/<Name>/` with a README, full spec, adoption checklist, gotchas, and parameterized templates.
+
+| Playbook | What it does |
+|----------|--------------|
+| **ConferenceSlackConnect** | Signup webhook to a qualified Slack Connect channel with a pre-seated internal team. For any B2B tech client running a conference, launch, or signup push. |
 
 ## Onboarding New APIs
 
-See `OnboardAPI.md` for the standard workflow: Discover > Catalog Gotchas > Build Tool > Build Payloads > Register > Validate.
+See `OnboardAPI.md`: Discover > Catalog Gotchas > Build Tool > Build Payloads > Register > Validate.
 
 ## API Reference
 
@@ -63,25 +71,18 @@ See `ApiReference.md` for consolidated endpoint docs, gotchas, and working examp
 
 ## Examples
 
-**Example 1: Add a lead to an Instantly campaign**
+**Add a lead to an Instantly campaign**
 ```
-tools/instantly.sh create-lead \
-  --email "john@example.com" \
-  --first-name "John" \
-  --last-name "Doe" \
-  --campaign "YOUR_CAMPAIGN_UUID"
+tools/instantly.sh create-lead --email "john@example.com" --first-name "John" --campaign "YOUR_CAMPAIGN_UUID"
 ```
 
-**Example 2: Create a Slack Connect channel and invite**
+**Upsert a contact and tag it in GoHighLevel (tag fires the nurture workflow)**
 ```
-tools/slack-connect.sh create-channel --name "client-acmecorp"
-tools/slack-connect.sh invite-shared --channel "C0..." --email "founder@acme.com"
+tools/ghl.sh upsert-contact --email "contact@example.com" --first-name "Jane"
+tools/ghl.sh add-tags --contact CONTACT_ID --tags "nurture"
 ```
 
-**Example 3: Upsert a contact in Attio**
+**Pull Meta Lead Ads leads with full attribution**
 ```
-tools/attio.sh upsert-person \
-  --email "jane@startup.io" \
-  --field "qualified=true" \
-  --field "invite_sent_at=2026-04-08"
+tools/meta.sh list-leads --form FORM_ID --all
 ```

@@ -15,12 +15,20 @@ const TOOL_NAMES: Record<string, string> = {
   'zohoapis.com': 'bigin.sh',
   'google.serper.dev': 'serper.sh',
   'api.firecrawl.dev': 'firecrawl.sh',
+  'services.leadconnectorhq.com': 'ghl.sh',
+  'api.heyreach.io': 'heyreach.sh',
+  'api.hunter.io': 'hunter.sh',
+  'openrouter.ai': 'openrouter.sh',
+  'supabase.co': 'supabase-gtm.sh',
+  'graph.facebook.com': 'meta.sh',
 };
 
 const WRAPPER_PATTERNS = [
   'instantly.sh', 'slack-connect.sh', 'attio.sh', 'pylon.sh',
   'gamma.sh', 'bigin.sh',
   'n8n.sh', 'serper.sh', 'firecrawl.sh',
+  'ghl.sh', 'heyreach.sh', 'hunter.sh', 'openrouter.sh',
+  'supabase-gtm.sh', 'meta.sh',
 ];
 
 const ERROR_PATTERNS = [

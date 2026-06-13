@@ -1,0 +1,22 @@
+{
+  "_description": "Enroll (or remove) a contact into a GoHighLevel workflow. Workflows are built in the UI — the API can ONLY enroll/remove contacts, never create a workflow. This is the GHL nurture spine's enrollment hook (GHL is the muscle, an external orchestrator is the brain).",
+  "_tool": "ghl.sh add-to-workflow --contact-id CID --workflow-id WID  |  ghl.sh remove-from-workflow --contact-id CID --workflow-id WID",
+  "_curl": "curl -sS -X POST 'https://services.leadconnectorhq.com/contacts/CONTACT_ID/workflow/WORKFLOW_ID' -H 'Authorization: Bearer $GHL_API_TOKEN' -H 'Version: 2021-07-28' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"eventStartTime\":\"2026-06-02T09:00:00+08:00\"}'",
+  "_gotchas": [
+    "Workflow Builder is UI-only — there is NO create-workflow API endpoint.",
+    "contactId and workflowId are PATH params, not body fields.",
+    "eventStartTime is OPTIONAL (ISO 8601) — schedules the enrollment; omit for immediate.",
+    "Get workflowId from ghl.sh list-workflows (GET /workflows/?locationId=...).",
+    "Enrollment rides on the contacts.write scope; workflows.readonly only lists.",
+    "Remove uses the same path with DELETE."
+  ],
+  "_path_params": {
+    "CONTACT_ID": "Existing contact id",
+    "WORKFLOW_ID": "From ghl.sh list-workflows -> workflows[].id"
+  },
+  "eventStartTime": "{{iso_start_time_optional}}",
+  "_response": {
+    "succeded": true,
+    "traceId": "..."
+  }
+}

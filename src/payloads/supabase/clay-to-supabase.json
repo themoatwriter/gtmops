@@ -1,0 +1,41 @@
+{
+  "_description": "Clay enrichment output → Supabase leads table upsert",
+  "_tool": "supabase-gtm.sh lead-upsert",
+  "_method": "POST /rest/v1/leads?on_conflict=email",
+  "_headers": {
+    "Prefer": "resolution=merge-duplicates"
+  },
+  "_gotchas": [
+    "on_conflict=email is required for upsert behavior",
+    "Prefer header must be resolution=merge-duplicates",
+    "DNC check FIRST: supabase-gtm.sh dnc-check --email before any upsert",
+    "Timestamps must be ISO 8601 UTC"
+  ],
+
+  "email": "{{clay.work_email}}",
+  "first_name": "{{clay.first_name}}",
+  "last_name": "{{clay.last_name}}",
+  "company": "{{clay.company_name}}",
+  "domain": "{{clay.company_domain}}",
+  "title": "{{clay.title}}",
+  "status": "validated",
+  "signal_thesis": "{{thesis_id}}",
+  "campaign": "{{campaign_name}}",
+  "source": "clay",
+  "created_at": "{{ISO_8601_UTC}}",
+
+  "_field_map": {
+    "email": "Primary key for upsert (on_conflict column)",
+    "status": "One of: validated, invited, sent, replied, dnc, disqualified",
+    "signal_thesis": "Which OI thesis matched this prospect",
+    "campaign": "Campaign name (human readable), not UUID",
+    "source": "Where the lead came from: clay, manually, instantly_supersearch"
+  },
+
+  "_dnc_payload": {
+    "_description": "DNC addition - run this INSTEAD of lead-upsert when blocking",
+    "email": "{{email}}",
+    "dnc": true,
+    "dnc_reason": "{{reason: bounced | unsubscribed | competitor | wrong_person | requested}}"
+  }
+}

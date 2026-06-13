@@ -1,0 +1,93 @@
+{
+  "_description": "HeyReach campaign CRUD operations available via API. Covers list, get, pause/resume, add-leads. Campaign CREATE is UI-only (no API endpoint).",
+  "_tool": "heyreach.sh (list-campaigns, get-campaign, pause-campaign, resume-campaign, add-leads)",
+  "_gotchas": [
+    "pause/resume/get-campaign send campaignId as QUERYSTRING not JSON body",
+    "add-leads path is /campaign/AddLeadsToListV2 (not AddLeadsToCampaignV2 despite docs)",
+    "add-leads REQUIRES campaign to be in ACTIVE state — paused/draft returns 404",
+    "No /campaign/Create endpoint — campaigns must be created in the UI first",
+    "No /campaign/GetLeads endpoint — can't list leads in a campaign via API",
+    "No /analytics/campaign/{id} — use get-stats for overall stats only",
+    "Response pagination: GetAll returns {items: [...], totalCount: N}"
+  ],
+
+  "_list_all_campaigns": {
+    "_description": "Pull all campaigns across all senders",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/campaign/GetAll' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d '{}'",
+    "_tool": "heyreach.sh list-campaigns",
+    "_response_shape": {
+      "items": [
+        {
+          "id": "campaign-uuid",
+          "name": "Campaign Name",
+          "status": "ACTIVE | PAUSED | DRAFT | FINISHED",
+          "createdAt": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "totalCount": 42
+    }
+  },
+
+  "_get_campaign_details": {
+    "_description": "Inspect a single campaign (status, settings)",
+    "_curl": "curl -sS -X GET 'https://api.heyreach.io/api/public/campaign/GetById?campaignId=$CAMPAIGN_ID' -H 'X-API-KEY: $HEYREACH_API_KEY'",
+    "_tool": "heyreach.sh get-campaign --campaign-id CAMPAIGN_ID",
+    "_field_map": {
+      "campaignId": "Campaign UUID from list-campaigns"
+    }
+  },
+
+  "_pause_campaign": {
+    "_description": "Pause an active campaign. Useful before bulk editing leads (add-leads needs ACTIVE though, so resume first).",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/campaign/Pause?campaignId=$CAMPAIGN_ID' -H 'X-API-KEY: $HEYREACH_API_KEY'",
+    "_tool": "heyreach.sh pause-campaign --campaign-id CAMPAIGN_ID"
+  },
+
+  "_resume_campaign": {
+    "_description": "Resume a paused campaign",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/campaign/Resume?campaignId=$CAMPAIGN_ID' -H 'X-API-KEY: $HEYREACH_API_KEY'",
+    "_tool": "heyreach.sh resume-campaign --campaign-id CAMPAIGN_ID"
+  },
+
+  "_add_leads_to_campaign": {
+    "_description": "Push a batch of leads into a campaign. Campaign MUST be ACTIVE.",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/campaign/AddLeadsToListV2' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d @leads.json",
+    "_tool": "heyreach.sh add-leads --campaign-id CAMPAIGN_ID --json-file /tmp/leads.json",
+    "_body": {
+      "campaignId": "{{campaign_uuid}}",
+      "leads": [
+        {
+          "profileUrl": "https://linkedin.com/in/example",
+          "firstName": "Jane",
+          "lastName": "Doe",
+          "companyName": "Acme Corp",
+          "position": "VP Marketing",
+          "customFields": {
+            "signal": "raised $5M Series A",
+            "reasonLine": "saw the funding round"
+          }
+        }
+      ]
+    },
+    "_field_map": {
+      "campaignId": "From heyreach.sh list-campaigns",
+      "leads[].profileUrl": "LinkedIn profile URL (primary key)",
+      "leads[].customFields": "Merge variables for campaign copy — field names must match campaign setup in UI"
+    },
+    "_pre_flight_checks": [
+      "1. Campaign status == ACTIVE (run heyreach.sh get-campaign first)",
+      "2. Lead count within daily limits (HeyReach tier dependent — verify with get-stats)",
+      "3. Custom fields in payload match merge variables defined in campaign UI"
+    ]
+  },
+
+  "_ui_only_ops": {
+    "_description": "These ops have NO API endpoint — use the HeyReach UI",
+    "create_campaign": "https://app.heyreach.io (no /campaign/Create endpoint)",
+    "send_direct_message": "Use campaign automation or UI reply (no /message/Send)",
+    "update_lead_status": "No API (no /lead/UpdateStatus)",
+    "list_linkedin_accounts": "No API (no /linkedinaccount/GetAll)",
+    "per_campaign_analytics": "Use get-stats for overall stats, per-campaign breakdown is UI-only",
+    "manage_templates": "No API (no /templates/GetAll)"
+  }
+}

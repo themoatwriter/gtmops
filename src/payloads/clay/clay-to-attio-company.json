@@ -1,0 +1,36 @@
+{
+  "_description": "Clay enrichment output → Attio v2 company upsert",
+  "_tool": "Attio.sh upsert-company",
+  "_method": "PUT /objects/companies/records?matching_attribute=domains",
+  "_gotchas": [
+    "Company matches on domains, not name. Two companies with same name but different domains are different records.",
+    "Domain must be bare (acme.com not https://acme.com)",
+    "Values are arrays of objects, same as person upsert"
+  ],
+
+  "data": {
+    "values": {
+      "domains": [
+        { "domain": "{{clay.company_domain}}" }
+      ],
+      "name": [
+        { "value": "{{clay.company_name}}" }
+      ],
+      "description": [
+        { "value": "{{clay.company_description}}" }
+      ]
+    }
+  },
+
+  "_field_map": {
+    "clay.company_domain": "Bare domain from Clay (acme.com). Matching attribute.",
+    "clay.company_name": "Display name",
+    "clay.company_description": "Optional. From Clay company enrichment."
+  },
+
+  "_optional_fields": {
+    "employee_count": [{ "value": "{{clay.headcount}}" }],
+    "industry": [{ "value": "{{clay.industry}}" }],
+    "categories": [{ "value": "{{clay.tech_category}}" }]
+  }
+}

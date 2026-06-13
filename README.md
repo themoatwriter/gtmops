@@ -1,15 +1,15 @@
 # GTMOps
 
-Deterministic API tool layer for the GTM stack. 9 bash scripts that make your AI call APIs correctly the first time.
+Deterministic API tool layer for the GTM stack. 15 bash scripts that make your AI call APIs correctly the first time.
 
 ```yaml
 name: GTMOps
-pack-id: themoatwriter-gtmops-v1.1.0
-version: 1.1.0
+pack-id: themoatwriter-gtmops-v1.2.0
+version: 1.2.0
 author: themoatwriter
 type: skill
 platform: claude-code
-keywords: gtm, instantly, slack, attio, pylon, gamma, bigin, n8n, serper, firecrawl, api, outbound, cold-email, crm, lead-generation
+keywords: gtm, instantly, slack, attio, pylon, gamma, bigin, n8n, serper, firecrawl, gohighlevel, ghl, heyreach, hunter, supabase, meta, lead-ads, api, outbound, cold-email, crm, nurture, lead-generation
 ```
 
 ## The Problem
@@ -41,21 +41,21 @@ We ran 8 common GTM operations without any tool layer. **All 8 were silent failu
 
 A deterministic tool layer that sits between your LLM and the APIs:
 
-**9 bash wrapper scripts** that bake in every gotcha from production use:
+**15 bash wrapper scripts** that bake in every gotcha from production use:
 - Auth patterns (Bearer vs API key vs OAuth2 refresh)
 - Correct field names (the ones that actually work, not the ones the LLM guesses)
 - Error handling with actionable messages
 - `--dry-run` to see the curl before executing
 - `--help` with gotchas section on every tool
 
-**13 JSON payload templates** that define exact shapes:
+**30+ JSON payload templates** that define exact shapes:
 - Every template includes: JSON shape, curl command, tool command, field map, gotchas, example response
 
 **The difference:** Your AI calls `instantly.sh create-lead` instead of building a curl command from scratch. One tool call, one Enter press, correct every time.
 
 ## What You Use
 
-9 bash scripts. One per API. `--help`, `--dry-run`, done.
+15 bash scripts. One per API. `--help`, `--dry-run`, done.
 
 | Tool | API | What It Does |
 |------|-----|-------------|
@@ -68,8 +68,16 @@ A deterministic tool layer that sits between your LLM and the APIs:
 | `n8n.sh` | n8n | Workflow management, execution debugging (VPS + Cloud) |
 | `serper.sh` | Serper.dev | Google Search, Maps, Reviews, News, Images |
 | `firecrawl.sh` | Firecrawl | Web scraping, search, site crawling, sitemap extraction |
+| `ghl.sh` | GoHighLevel v2 | Contacts upsert/search, tags, workflow enroll, opportunities, conversations |
+| `heyreach.sh` | HeyReach | LinkedIn campaigns, add-leads, inbox conversations, stats |
+| `hunter.sh` | Hunter.io | Domain search, email finder, email verifier |
+| `openrouter.sh` | OpenRouter | LLM chat, classification, extraction |
+| `supabase-gtm.sh` | Supabase | Lead upsert, DNC check, campaign log |
+| `meta.sh` | Meta Lead Ads | Forms, leads with full attribution, campaign insights, webhooks |
 
 Also includes a guard hook (`hooks/gtmops-guard.ts`) that catches raw curl calls to covered APIs and reminds you to use the wrapper.
+
+It also ships a **ConferenceSlackConnect playbook** (`Playbooks/ConferenceSlackConnect/`): an end-to-end, client-agnostic motion that turns a signup webhook into a qualified Slack Connect channel with a pre-seated internal team.
 
 ## Installation
 
@@ -132,7 +140,7 @@ Follow the workflow in `src/OnboardAPI.md`:
 5. **Register** - Add to SKILL.md tables
 6. **Validate** - `--help`, `--dry-run`, one real API call, valid JSON
 
-### What you extend: 13 payload templates
+### What you extend: 30+ payload templates
 
 Payload templates document the exact JSON shapes, field maps, and gotchas for each API. They're reference docs for when you're onboarding a new API or need to understand what a tool does under the hood. You don't need to read them to use the tools.
 
@@ -140,7 +148,7 @@ Payload templates document the exact JSON shapes, field maps, and gotchas for ea
 
 ### Docs
 - `SKILL.md` - Full tool/payload reference with trigger examples
-- `ApiReference.md` - Consolidated endpoint docs and gotchas for all 9 APIs
+- `ApiReference.md` - Consolidated endpoint docs and gotchas for the original 9 APIs (the 6 newer tools document their gotchas inline via `--help`)
 - `OnboardAPI.md` - Standard workflow for adding new APIs to the stack
 
 ## License

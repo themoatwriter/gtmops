@@ -1,0 +1,65 @@
+{
+  "_description": "HeyReach inbox pull + conversation search workflow. PRIMARY use case: replace the buggy HeyReach UI inbox search.",
+  "_tool": "heyreach.sh list-conversations",
+  "_source": "Field report: 'HeyReach UI is super buggy, search is bad, easy to lose conversations. Lots of context we can use in the back/forth.'",
+  "_gotchas": [
+    "Auth is X-API-KEY header (not Bearer)",
+    "Body shape for /inbox/GetConversationsV2 is docs-unverified. Safe default is {} (fetch all).",
+    "Expected response has items[] with messages[] nested. Verify shape with first real call.",
+    "No /message/Send endpoint — this is read-only. Replies happen in HeyReach UI or via campaign automation.",
+    "Rate limits not documented. Expect throttling on full-inbox pulls."
+  ],
+
+  "_pull_all_conversations": {
+    "_description": "Dump entire inbox as JSON for local search/grep/context retrieval",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/inbox/GetConversationsV2' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d '{}'",
+    "_tool": "heyreach.sh list-conversations > /tmp/heyreach-inbox.json",
+    "_then": [
+      "jq '.items | length' /tmp/heyreach-inbox.json  # count",
+      "jq '.items[] | {id, subject, lastMessageAt}' /tmp/heyreach-inbox.json  # index",
+      "jq '.items[] | select(.messages[].body | test(\"pricing\"; \"i\"))' /tmp/heyreach-inbox.json  # grep"
+    ],
+    "_field_map_expected": {
+      "items": "Array of conversations (docs-unverified shape)",
+      "items[].id": "Conversation id (use to pull full thread)",
+      "items[].subject": "Subject or first-message preview",
+      "items[].messages": "Array of messages in thread",
+      "items[].messages[].sender": "Sender handle or account id",
+      "items[].messages[].body": "Message body text",
+      "items[].messages[].timestamp": "ISO-8601 or unix timestamp"
+    }
+  },
+
+  "_paginated_pull": {
+    "_description": "If inbox is large, try pagination. Field names ARE docs-unverified — adjust after first call.",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/inbox/GetConversationsV2' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d '{\"offset\": 0, \"limit\": 100}'",
+    "_tool": "heyreach.sh list-conversations --json '{\"offset\":0,\"limit\":100}'",
+    "_try_alternate_fields": [
+      "{\"page\": 1, \"pageSize\": 100}",
+      "{\"skip\": 0, \"take\": 100}",
+      "{\"cursor\": null, \"limit\": 100}"
+    ]
+  },
+
+  "_search_by_date": {
+    "_description": "Filter to recent conversations only. Field names unverified.",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/inbox/GetConversationsV2' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d '{\"startDate\": \"2026-04-01\", \"endDate\": \"2026-04-17\"}'",
+    "_tool": "heyreach.sh list-conversations --json '{\"startDate\":\"2026-04-01\",\"endDate\":\"2026-04-17\"}'"
+  },
+
+  "_lookup_single_lead_context": {
+    "_description": "Get a lead's profile to pair with conversation history",
+    "_curl": "curl -sS -X POST 'https://api.heyreach.io/api/public/lead/GetLead' -H 'X-API-KEY: $HEYREACH_API_KEY' -H 'Content-Type: application/json' -d '{\"profileUrl\": \"https://linkedin.com/in/example\"}'",
+    "_tool": "heyreach.sh get-lead --profile-url 'https://linkedin.com/in/example'"
+  },
+
+  "_use_case_recipe": {
+    "_description": "End-to-end: nightly inbox dump + grep for keyword = context without opening the UI",
+    "_steps": [
+      "1. heyreach.sh list-conversations > ~/captures/heyreach/inbox-$(date +%Y-%m-%d).json",
+      "2. Grep for thread: jq -r '.items[] | select(.subject | test(\"Acme\"; \"i\"))' inbox-2026-04-17.json",
+      "3. Extract full thread as markdown for LLM context window: jq -r '.items[] | select(.id==\"X\") | .messages[] | \"\\(.sender): \\(.body)\"' > thread.md",
+      "4. Pipe into Claude for reply drafting (reply still happens via UI/campaign — API has no /message/Send)"
+    ]
+  }
+}

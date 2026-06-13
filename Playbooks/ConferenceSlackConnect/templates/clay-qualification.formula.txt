@@ -1,0 +1,191 @@
+# Clay Qualification Formula (parameterized)
+#
+# Copy the CONFIG block into a Clay formula column comment.
+# Copy the DECISION TREE into the formula body.
+# Edit only the CONFIG block for a new client. Leave the tree unchanged.
+#
+# Output: exactly one of {QUALIFIED, CHASE, MAYBE, EXISTING_SLACK, OUT, UNKNOWN}.
+# n8n fires only on QUALIFIED.
+
+
+# ===============================
+# CONFIG: edit these per client
+# ===============================
+
+MIN_HEADCOUNT_STRONG        = 50
+# Unconditional qualification floor. A company with this many employees
+# qualifies regardless of tech signal.
+
+MIN_HEADCOUNT_WITH_SIGNAL   = 10
+# Qualification floor when tech_signal = true.
+# I.e. a 15-person AI company with tech_signal=true qualifies.
+
+MIN_HEADCOUNT_MAYBE         = 3
+# MAYBE floor for small tech companies or executive signups.
+
+TECH_SIGNAL_INDUSTRIES = [
+  "AI",
+  "Machine Learning",
+  "SaaS",
+  "DevTools",
+  "Developer Tools",
+  "Cloud",
+  "Cloud Computing",
+  "Infrastructure",
+  "Data",
+  "Data Infrastructure",
+  "Security",
+  "Cybersecurity"
+]
+# Industries that set tech_signal=true in Phase C.
+# Edit for the client's target universe. E.g. fintech clients add "FinTech",
+# developer-tooling clients add "Developer Experience".
+
+EXECUTIVE_TITLES = [
+  "Founder",
+  "Co-Founder",
+  "Cofounder",
+  "CEO",
+  "CTO",
+  "COO",
+  "CPO",
+  "CRO",
+  "Chief",
+  "President",
+  "VP",
+  "SVP",
+  "EVP",
+  "Head of",
+  "Director"
+]
+# Titles that set is_executive=true. Drives the exec alert and the MAYBE fallback.
+
+SENIOR_TITLES = [
+  "Senior",
+  "Sr.",
+  "Staff",
+  "Principal",
+  "Lead",
+  "Architect"
+]
+# Titles that map to seniority_level="Senior". Signal only, not a gate.
+
+PERSONAL_EMAIL_DOMAINS = [
+  "gmail.com",
+  "yahoo.com",
+  "hotmail.com",
+  "outlook.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+  "aol.com",
+  "msn.com",
+  "live.com",
+  "yandex.com",
+  "gmx.com",
+  "zoho.com",
+  "mail.com"
+]
+# Domains that set email_type="Personal". Trigger the CHASE / OUT branch.
+
+
+# ===============================
+# DECISION TREE: do not edit
+# ===============================
+
+# Inputs:
+#   email_type           "Personal" or "Work"
+#   final_domain         string (work_domain or discovered_domain)
+#   has_cs_channel       boolean (from Attio has_pylon_slack OR slack_connect_channel_id)
+#   employee_count       number (from enrichment, may be empty)
+#   tech_signal          boolean (from industry matching TECH_SIGNAL_INDUSTRIES)
+#   is_executive         boolean (from job_title matching EXECUTIVE_TITLES)
+
+
+IF email_type == "Personal" AND final_domain is empty:
+    RETURN "OUT"
+    # Personal email with no discoverable work domain. Cannot Slack Connect.
+
+IF has_cs_channel == true:
+    RETURN "EXISTING_SLACK"
+    # Company already has a channel. Add person to existing channel
+    # via n8n existing-channel branch, do not create a new one.
+
+IF email_type == "Personal" AND final_domain is not empty AND employee_count is not empty:
+    IF employee_count >= MIN_HEADCOUNT_STRONG:
+        RETURN "CHASE"
+    IF employee_count >= MIN_HEADCOUNT_WITH_SIGNAL AND tech_signal == true:
+        RETURN "CHASE"
+    RETURN "OUT"
+    # Personal email but enrichment found a qualified company.
+    # Route to CHASE for a human owner lookup (Clay people-finder with work email).
+
+IF employee_count is empty:
+    RETURN "UNKNOWN"
+    # Enrichment failed. Do not send automated outreach on missing data.
+    # Route to manual retry queue.
+
+IF employee_count >= MIN_HEADCOUNT_STRONG:
+    RETURN "QUALIFIED"
+
+IF employee_count >= MIN_HEADCOUNT_WITH_SIGNAL AND tech_signal == true:
+    RETURN "QUALIFIED"
+
+IF employee_count >= MIN_HEADCOUNT_MAYBE AND tech_signal == true:
+    RETURN "MAYBE"
+
+IF is_executive == true AND employee_count >= MIN_HEADCOUNT_MAYBE:
+    RETURN "MAYBE"
+
+RETURN "OUT"
+
+
+# ===============================
+# Clayscript translation (copy into Clay formula column)
+# ===============================
+#
+# Clay uses JavaScript-like formula syntax. Here is the tree in Clay formula form.
+# Replace column references with your actual column names.
+#
+# IF(
+#   AND(EQ(/Email Type, "Personal"), ISEMPTY(/Final Domain)),
+#   "OUT",
+#   IF(
+#     EQ(/Has CS Channel, true),
+#     "EXISTING_SLACK",
+#     IF(
+#       AND(EQ(/Email Type, "Personal"), NOT(ISEMPTY(/Final Domain)), NOT(ISEMPTY(/Employee Count))),
+#       IF(
+#         OR(
+#           GTE(/Employee Count, 50),
+#           AND(GTE(/Employee Count, 10), EQ(/Tech Signal, true))
+#         ),
+#         "CHASE",
+#         "OUT"
+#       ),
+#       IF(
+#         ISEMPTY(/Employee Count),
+#         "UNKNOWN",
+#         IF(
+#           GTE(/Employee Count, 50),
+#           "QUALIFIED",
+#           IF(
+#             AND(GTE(/Employee Count, 10), EQ(/Tech Signal, true)),
+#             "QUALIFIED",
+#             IF(
+#               AND(GTE(/Employee Count, 3), EQ(/Tech Signal, true)),
+#               "MAYBE",
+#               IF(
+#                 AND(EQ(/Is Executive, true), GTE(/Employee Count, 3)),
+#                 "MAYBE",
+#                 "OUT"
+#               )
+#             )
+#           )
+#         )
+#       )
+#     )
+#   )
+# )
+#
+# Replace 50, 10, 3 with the CONFIG values above for the client.

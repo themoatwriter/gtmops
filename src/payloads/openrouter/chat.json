@@ -1,0 +1,75 @@
+{
+  "_description": "OpenRouter LLM chat completions for GTM automation tasks",
+  "_tool": "openrouter.sh",
+  "_gotchas": [
+    "Model format is provider/model-name (e.g. anthropic/claude-3.5-haiku)",
+    "OpenAI-compatible request/response format",
+    "Default model is claude-3.5-haiku (best cost/quality for GTM tasks)",
+    "Check credits before bulk: openrouter.sh credits",
+    "Some models have different context windows and pricing"
+  ],
+
+  "_simple_classification": {
+    "_description": "Classify a lead or text into categories. Cheap and fast.",
+    "_tool": "openrouter.sh chat --model anthropic/claude-3.5-haiku --system 'Classify this company as: SaaS | Agency | E-commerce | Other. Return ONLY the category.' --prompt 'Acme Corp builds project management tools for remote teams.'",
+    "_curl": "curl -s -X POST 'https://openrouter.ai/api/v1/chat/completions' -H 'Authorization: Bearer $OPENROUTER_API_KEY' -H 'Content-Type: application/json' -d '{\"model\": \"anthropic/claude-3.5-haiku\", \"max_tokens\": 10, \"messages\": [{\"role\": \"system\", \"content\": \"Classify this company as: SaaS | Agency | E-commerce | Other. Return ONLY the category.\"}, {\"role\": \"user\", \"content\": \"Acme Corp builds project management tools for remote teams.\"}]}'"
+  },
+
+  "_email_personalization": {
+    "_description": "Generate a one-line personalization for cold outreach based on signals",
+    "_tool": "openrouter.sh chat --model anthropic/claude-3.5-haiku --max-tokens 80 --system 'Write a one-line cold email personalization. ONE sentence, max 20 words. Name ONE specific fact. No flattery or opinions. If no signal, respond: SKIP' --prompt 'Lead: Jane at Acme Corp, VP Marketing. Website: They just launched a new product line for enterprise. News: Raised Series B.'",
+    "_response_shape": {
+      "choices": [
+        {
+          "message": {
+            "role": "assistant",
+            "content": "Saw the Series B and new enterprise line - curious if you have creator distribution figured out yet."
+          }
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 120,
+        "completion_tokens": 25,
+        "total_tokens": 145
+      }
+    }
+  },
+
+  "_extract_structured": {
+    "_description": "Extract structured data from unstructured text",
+    "_tool": "openrouter.sh chat --model anthropic/claude-3.5-haiku --max-tokens 200 --system 'Extract from this website text: company_name, industry, employee_estimate, key_product. Return as JSON.' --prompt '$(cat /tmp/website-content.txt)'"
+  },
+
+  "_from_file": {
+    "_description": "Pass long content from a file instead of inline",
+    "_tool": "openrouter.sh chat --model anthropic/claude-3.5-haiku --system 'Summarize this in 2 sentences.' --file /tmp/scraped-page.txt"
+  },
+
+  "_model_selection": {
+    "anthropic/claude-3.5-haiku": {
+      "use_for": "Classification, extraction, short generation. Best cost/quality ratio.",
+      "context": "200K tokens",
+      "cost": "~$0.25/M input, $1.25/M output"
+    },
+    "anthropic/claude-3.5-sonnet": {
+      "use_for": "Complex reasoning, longer generation, nuanced writing.",
+      "context": "200K tokens",
+      "cost": "~$3/M input, $15/M output"
+    },
+    "openai/gpt-4o-mini": {
+      "use_for": "Cheap alternative for simple tasks.",
+      "context": "128K tokens",
+      "cost": "~$0.15/M input, $0.60/M output"
+    },
+    "google/gemini-flash-1.5": {
+      "use_for": "Bulk operations where cost matters most.",
+      "context": "1M tokens",
+      "cost": "Very cheap"
+    }
+  },
+
+  "_check_credits": {
+    "_curl": "curl -s 'https://openrouter.ai/api/v1/auth/key' -H 'Authorization: Bearer $OPENROUTER_API_KEY'",
+    "_tool": "openrouter.sh credits"
+  }
+}

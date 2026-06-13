@@ -1,0 +1,37 @@
+{
+  "_description": "Slack API response → Attio person update (after Slack Connect invite sent)",
+  "_tool": "Attio.sh upsert-person",
+  "_source": "Response from Slack.sh invite-shared",
+  "_gotchas": [
+    "Slack invite response has invite_id, not a URL. Build URL manually if needed.",
+    "Update happens AFTER Slack invite succeeds, not before"
+  ],
+
+  "_slack_invite_response": {
+    "ok": true,
+    "invite_id": "I0123456789",
+    "is_legacy_shared_channel": false
+  },
+
+  "data": {
+    "values": {
+      "email_addresses": [
+        { "email_address": "{{invite_email}}" }
+      ],
+      "slack_qualified": [
+        { "value": true }
+      ],
+      "slack_invite_email_sent": [
+        { "value": true }
+      ],
+      "slack_invite_sent_at": [
+        { "value": "{{ISO_8601_DATE}}" }
+      ]
+    }
+  },
+
+  "_field_map": {
+    "invite_email": "The email used for the Slack Connect invite (same as matching key)",
+    "ISO_8601_DATE": "Current timestamp: date -u +%Y-%m-%dT%H:%M:%SZ"
+  }
+}
