@@ -466,9 +466,12 @@ case "$COMMAND" in
     ;;
 
   delete-appointment)
+    # GOTCHA: DELETE lives at /calendars/events/{id} — NOT /calendars/events/appointments/{id}
+    # like get/update. GHL routes delete through the generic event path; the appointments
+    # subpath 401s with "route not yet supported by the IAM Service". Path asymmetry is real.
     parse_kv_args "${ARGS[@]}"
     id="${ARG_id:?--id required (appointment/event id)}"
-    api_call DELETE "/calendars/events/appointments/${id}"
+    api_call DELETE "/calendars/events/${id}"
     ;;
 
   help|*)
