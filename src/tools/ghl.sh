@@ -24,6 +24,13 @@
 #   list-pipelines        List opportunity pipelines + stages
 #   send-message          Send a message in a conversation (SMS/Email/etc.)
 #   search-conversations  Search conversations
+#   list-calendars        List booking calendars for the location (get calendarId)
+#   get-free-slots        Get open slots for a calendar (startDate/endDate = epoch ms)
+#   list-appointments     List booked calendar events in a window (start/end = epoch ms)
+#   book-appointment      Book an appointment (startTime = ISO 8601 WITH offset)
+#   get-appointment       Get an appointment/event by id
+#   update-appointment    Reschedule / change status of an appointment by id
+#   delete-appointment    Delete (cancel) an appointment by id
 #
 # GOTCHAS BAKED IN:
 #   1. VERSION HEADER IS MANDATORY. Every v2 call needs `Version: 2021-07-28`.
@@ -67,6 +74,15 @@
 #   13. UPSERT dedup depends on the Location's "Allow Duplicate Contact" setting, so the
 #       same upsert-contact call can behave differently across sub-accounts. list-contacts
 #       limit maxes at 100; page with startAfter + startAfterId from the response meta.
+#   14. CALENDAR TIME FORMATS DISAGREE — the #1 way to 422 these. free-slots and
+#       list-appointments take EPOCH MILLISECONDS (startDate/endDate, startTime/endTime
+#       query params). book-appointment / update-appointment take ISO 8601 WITH offset in
+#       the body (e.g. 2026-07-01T09:00:00+00:00). Don't cross them. A booked startTime must
+#       fall inside the calendar's published availability or the API rejects it unless the
+#       body sets "ignoreDateRange": true. Scopes: calendars.readonly (list-calendars +
+#       get-free-slots), calendars/events.readonly (get/list appointments),
+#       calendars/events.write (book/update/delete). appointmentStatus enum:
+#       new | confirmed | cancelled | showed | noshow | invalid.
 
 set -euo pipefail
 
@@ -349,6 +365,112 @@ case "$COMMAND" in
     api_call GET "$endpoint"
     ;;
 
+  list-calendars)
+    # Booking calendars for the location. Grab the calendarId here for every command below.
+    parse_kv_args "${ARGS[@]}"; resolve_location; require_location
+    endpoint="/calendars/?locationId=${LOCATION_ID}"
+    [[ -n "${ARG_group_id:-}" ]] && endpoint="${endpoint}&groupId=${ARG_group_id}"
+    [[ -n "${ARG_show_drafted:-}" ]] && endpoint="${endpoint}&showDrafted=${ARG_show_drafted}"
+    api_call GET "$endpoint"
+    ;;
+
+  get-free-slots)
+    # GOTCHA 14: startDate/endDate are EPOCH MILLISECONDS (e.g. 1751328000000), NOT ISO.
+    # timezone optional (defaults to the calendar's tz); pass an IANA name for local slots.
+    parse_kv_args "${ARGS[@]}"
+    cal="${ARG_calendar_id:?--calendar-id required (run list-calendars)}"
+    sd="${ARG_start_date:?--start-date required (epoch ms)}"
+    ed="${ARG_end_date:?--end-date required (epoch ms)}"
+    endpoint="/calendars/${cal}/free-slots?startDate=${sd}&endDate=${ed}"
+    [[ -n "${ARG_timezone:-}" ]] && endpoint="${endpoint}&timezone=${ARG_timezone}"
+    [[ -n "${ARG_user_id:-}" ]] && endpoint="${endpoint}&userId=${ARG_user_id}"
+    api_call GET "$endpoint"
+    ;;
+
+  list-appointments)
+    # Calendar events (booked appointments) in a window. GOTCHA 14: startTime/endTime are
+    # EPOCH MILLISECONDS. locationId is required; scope it with one of calendar/user/group id.
+    parse_kv_args "${ARGS[@]}"; resolve_location; require_location
+    st="${ARG_start_time:?--start-time required (epoch ms)}"
+    et="${ARG_end_time:?--end-time required (epoch ms)}"
+    endpoint="/calendars/events?locationId=${LOCATION_ID}&startTime=${st}&endTime=${et}"
+    [[ -n "${ARG_calendar_id:-}" ]] && endpoint="${endpoint}&calendarId=${ARG_calendar_id}"
+    [[ -n "${ARG_user_id:-}" ]] && endpoint="${endpoint}&userId=${ARG_user_id}"
+    [[ -n "${ARG_group_id:-}" ]] && endpoint="${endpoint}&groupId=${ARG_group_id}"
+    api_call GET "$endpoint"
+    ;;
+
+  book-appointment)
+    # POST /calendars/events/appointments. Required: calendarId, contactId, startTime.
+    # GOTCHA 14: startTime/endTime are ISO 8601 WITH offset (2026-07-01T09:00:00+00:00), NOT
+    # epoch ms. locationId injected if missing. Slot must be in the calendar's availability or
+    # set "ignoreDateRange": true (pass --json for that). appointmentStatus defaults server-side.
+    parse_kv_args "${ARGS[@]}"; resolve_location
+    if [[ -n "${ARG_json:-}" ]]; then
+      body="$ARG_json"
+    else
+      cal="${ARG_calendar_id:?--calendar-id required OR pass --json}"
+      contact="${ARG_contact_id:?--contact-id required}"
+      start="${ARG_start_time:?--start-time required (ISO 8601 w/ offset, e.g. 2026-07-01T09:00:00+00:00)}"
+      body="$(jq -nc \
+        --arg cal "$cal" \
+        --arg contact "$contact" \
+        --arg start "$start" \
+        --arg end "${ARG_end_time:-}" \
+        --arg title "${ARG_title:-}" \
+        --arg status "${ARG_status:-}" \
+        --arg user "${ARG_assigned_user_id:-}" \
+        --arg addr "${ARG_address:-}" \
+        '{calendarId:$cal, contactId:$contact, startTime:$start}
+         + (if $end   != "" then {endTime:$end}                 else {} end)
+         + (if $title != "" then {title:$title}                 else {} end)
+         + (if $status!= "" then {appointmentStatus:$status}    else {} end)
+         + (if $user  != "" then {assignedUserId:$user}         else {} end)
+         + (if $addr  != "" then {address:$addr}                else {} end)')"
+    fi
+    api_call POST "/calendars/events/appointments" "$(inject_location "$body")"
+    ;;
+
+  get-appointment)
+    parse_kv_args "${ARGS[@]}"
+    id="${ARG_id:?--id required (appointment/event id)}"
+    api_call GET "/calendars/events/appointments/${id}"
+    ;;
+
+  update-appointment)
+    # PUT same path. Reschedule = new --start-time/--end-time; cancel = --status cancelled;
+    # mark attended = --status showed|noshow. ISO 8601 w/ offset (gotcha 14). Pass --json for
+    # fields not surfaced here (e.g. ignoreDateRange, address, meetingLocationType).
+    parse_kv_args "${ARGS[@]}"
+    id="${ARG_id:?--id required (appointment/event id)}"
+    if [[ -n "${ARG_json:-}" ]]; then
+      body="$ARG_json"
+    else
+      body="$(jq -nc \
+        --arg start "${ARG_start_time:-}" \
+        --arg end "${ARG_end_time:-}" \
+        --arg title "${ARG_title:-}" \
+        --arg status "${ARG_status:-}" \
+        --arg user "${ARG_assigned_user_id:-}" \
+        --arg addr "${ARG_address:-}" \
+        '{}
+         + (if $start != "" then {startTime:$start}          else {} end)
+         + (if $end   != "" then {endTime:$end}              else {} end)
+         + (if $title != "" then {title:$title}              else {} end)
+         + (if $status!= "" then {appointmentStatus:$status} else {} end)
+         + (if $user  != "" then {assignedUserId:$user}      else {} end)
+         + (if $addr  != "" then {address:$addr}             else {} end)')"
+      [[ "$body" == "{}" ]] && { echo "Error: pass at least one field (--start-time/--status/...) or --json" >&2; exit 1; }
+    fi
+    api_call PUT "/calendars/events/appointments/${id}" "$body"
+    ;;
+
+  delete-appointment)
+    parse_kv_args "${ARGS[@]}"
+    id="${ARG_id:?--id required (appointment/event id)}"
+    api_call DELETE "/calendars/events/appointments/${id}"
+    ;;
+
   help|*)
     cat <<'USAGE'
 GoHighLevel / LeadConnector v2 API wrapper (GTMOps)
@@ -390,6 +512,20 @@ Conversations:
   send-message          --json '{"type":"Email","contactId":"..","message":".."}'
   search-conversations  [--contact-id CID] [--limit N]
 
+Calendars & Appointments (this IS API-writable, unlike workflows/pipelines):
+  list-calendars        [--location-id ID] [--group-id GID]        (get the calendarId)
+  get-free-slots        --calendar-id CID --start-date MS --end-date MS [--timezone IANA] [--user-id UID]
+                        (start/end = EPOCH MILLISECONDS, not ISO — see gotcha 14)
+  list-appointments     --start-time MS --end-time MS [--calendar-id CID] [--user-id UID] [--group-id GID]
+                        (start/end = EPOCH MILLISECONDS)
+  book-appointment      --calendar-id CID --contact-id CONTACT --start-time 2026-07-01T09:00:00+00:00
+                        [--end-time ISO] [--title T] [--status confirmed] [--assigned-user-id UID] [--address A]
+                        (or --json '{...,"ignoreDateRange":true}'; startTime is ISO w/ offset, NOT epoch)
+  get-appointment       --id APPOINTMENT_ID
+  update-appointment    --id APPOINTMENT_ID [--start-time ISO] [--end-time ISO] [--status cancelled] [--title T]
+                        (reschedule = new times; cancel = --status cancelled; or --json '{...}')
+  delete-appointment    --id APPOINTMENT_ID
+
 Flags:
   --dry-run    Print the curl command (token masked) without executing
   --help       Show this help
@@ -397,6 +533,8 @@ Flags:
 REQUIRED PIT SCOPES (tick at token creation):
   contacts.readonly/write, opportunities.readonly/write, workflows.readonly,
   conversations.readonly/write AND conversations/message.readonly/write (both families),
+  calendars.readonly (list-calendars, get-free-slots), calendars/events.readonly (get/list
+  appointments), calendars/events.write (book/update/delete appointments),
   locations.readonly (for `location`), locations/customFields.readonly (for get-custom-fields).
 
 KEY GOTCHAS:
@@ -405,6 +543,8 @@ KEY GOTCHAS:
   - locationId required almost everywhere (auto-injected from GHL_LOCATION_ID).
   - search-opportunities uses location_id (snake_case); everything else uses locationId.
   - Workflow Builder is UI-only: API can enroll/remove contacts, not create workflows.
+  - Calendars ARE API-writable (book/update/delete appointments) — but free-slots/list use
+    EPOCH MS while book/update use ISO 8601 with offset. Don't cross them (gotcha 14).
   - Nurture trigger: prefer add-tags (tag -> workflow trigger) over direct add-to-workflow.
   - Phone must be E.164 (+1...). Custom fields by id, not name (run get-custom-fields).
   - Duplicate contact on create -> 400; use upsert-contact.

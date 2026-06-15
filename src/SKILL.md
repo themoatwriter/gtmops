@@ -20,7 +20,7 @@ Deterministic API operations for the GTM stack. Wrapper scripts that bake in val
 | `tools/n8n.sh` | n8n (self-hosted + Cloud) | list-workflows, executions, execution-detail, activate, trigger |
 | `tools/serper.sh` | Serper.dev | search, maps, reviews, news, images |
 | `tools/firecrawl.sh` | Firecrawl | scrape, search, crawl, crawl-status, map |
-| `tools/ghl.sh` | GoHighLevel / LeadConnector v2 | contacts CRUD/upsert/search, add/remove-tags, custom-fields, workflow enroll/remove, list-workflows, opportunities CRUD/search, list-pipelines, send-message, search-conversations |
+| `tools/ghl.sh` | GoHighLevel / LeadConnector v2 | contacts CRUD/upsert/search, add/remove-tags, custom-fields, workflow enroll/remove, list-workflows, opportunities CRUD/search, list-pipelines, send-message, search-conversations, calendars + appointments (list-calendars, free-slots, book/get/update/delete-appointment) |
 | `tools/heyreach.sh` | HeyReach Public API | check-auth, campaigns list/get/pause/resume, add-leads, list-conversations, get-stats, lists, network |
 | `tools/hunter.sh` | Hunter.io | domain-search, email-finder, email-verifier, account |
 | `tools/openrouter.sh` | OpenRouter | chat, models, credits |
